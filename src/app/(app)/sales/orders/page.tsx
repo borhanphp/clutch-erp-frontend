@@ -1,0 +1,144 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, ShoppingCart } from "lucide-react";
+import { http } from "@/lib/api";
+import { date, money } from "@/lib/format";
+import { useDebounced, useScopedQuery } from "@/lib/hooks";
+import type { Paginated, SalesOrder } from "@/lib/types";
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/badge";
+import { Avatar, EmptyState, FilterBar, PageHeader, SearchInput, Tabs } from "@/components/ui/misc";
+import { DataTable, Pagination, type Column } from "@/components/ui/table";
+import { statusCounts } from "@/components/documents/parts";
+
+type Status = "all" | "draft" | "confirmed" | "fulfilled" | "cancelled";
+
+const TABS: { value: Status; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "fulfilled", label: "Fulfilled" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+export default function SalesOrdersPage() {
+  const router = useRouter();
+  const [status, setStatus] = useState<Status>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const debounced = useDebounced(search);
+
+  const { data, isLoading, isFetching } = useScopedQuery(["sales-orders", "list", status, debounced, page], () =>
+    http.get<Paginated<SalesOrder> & { counts: unknown }>("sales-orders", {
+      status: status === "all" ? undefined : status,
+      search: debounced,
+      page,
+    }),
+  );
+
+  const counts = statusCounts(data?.counts);
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+
+  const columns: Column<SalesOrder>[] = [
+    {
+      key: "number",
+      header: "Order",
+      cell: (o) => (
+        <div>
+          <p className="font-mono text-[13px] font-semibold text-ink">{o.number}</p>
+          {o.customer_reference && <p className="text-[11px] text-muted">Ref {o.customer_reference}</p>}
+        </div>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      cell: (o) =>
+        o.customer ? (
+          <div className="flex items-center gap-2.5">
+            <Avatar name={o.customer.name} size="sm" />
+            <span className="font-medium text-ink">{o.customer.name}</span>
+          </div>
+        ) : (
+          <span className="text-muted italic">Walk-in customer</span>
+        ),
+    },
+    {
+      key: "branch",
+      header: "Branch",
+      cell: (o) => (
+        <span className="text-ink-2">
+          {o.branch?.name}
+          <span className="ml-1.5 font-mono text-[11px] text-muted">{o.branch?.code}</span>
+        </span>
+      ),
+    },
+    { key: "order_date", header: "Date", cell: (o) => <span className="whitespace-nowrap text-ink-2">{date(o.order_date)}</span> },
+    { key: "items", header: "Lines", align: "right", cell: (o) => <span className="tabular text-ink-2">{o.items_count ?? "—"}</span> },
+    { key: "total", header: "Total", align: "right", cell: (o) => <span className="tabular font-semibold text-ink">{money(o.total)}</span> },
+    { key: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        title="Sales orders"
+        description="Quote, confirm and fulfil customer orders. Fulfilment deducts stock and captures cost of goods sold."
+        breadcrumbs={[{ label: "Sales" }, { label: "Sales orders" }]}
+        actions={
+          <ButtonLink href="/sales/orders/new" icon={<Plus className="h-4 w-4" />}>
+            New sales order
+          </ButtonLink>
+        }
+      />
+
+      <Card>
+        <FilterBar>
+          <Tabs<Status>
+            value={status}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
+            tabs={TABS.map((tab) => ({ ...tab, count: tab.value === "all" ? total : (counts[tab.value] ?? 0) }))}
+          />
+          <div className="flex-1" />
+          <SearchInput
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder="Search number, customer or reference…"
+            className="w-full lg:w-80"
+          />
+        </FilterBar>
+        <DataTable
+          columns={columns}
+          rows={data?.data}
+          loading={isLoading || isFetching}
+          rowKey={(o) => o.id}
+          onRowClick={(o) => router.push(`/sales/orders/${o.id}`)}
+          empty={
+            total === 0 && !debounced ? (
+              <EmptyState
+                icon={<ShoppingCart className="h-6 w-6" />}
+                title="No sales orders yet"
+                description="Create a sales order to sell stock from one of your branches."
+                action={
+                  <ButtonLink href="/sales/orders/new" icon={<Plus className="h-4 w-4" />}>
+                    New sales order
+                  </ButtonLink>
+                }
+              />
+            ) : undefined
+          }
+          footer={<Pagination page={data} onChange={setPage} />}
+        />
+      </Card>
+    </div>
+  );
+}

@@ -1,26 +1,266 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Green-tinted neutrals with a deep pine brand. Solid colour, no gradients. */
+  --bg: #eef2f0;
+  --surface: #ffffff;
+  --surface-2: #f7f9f8;
+  --surface-3: #e9eeeb;
+  --line: #e0e6e3;
+  --line-strong: #ccd5d0;
+  --ink: #161a18;
+  --ink-2: #3a413d;
+  --muted: #67706b;
+  --brand: #0f6e56;
+  --brand-strong: #0a5844;
+  --on-brand: #ffffff;
+  --accent: #b7791f;
+  --sidebar: #12201b;
+  --sidebar-line: rgb(255 255 255 / 0.07);
+  --sidebar-accent: #7fdcb5;
+  --ring: rgb(15 110 86 / 0.3);
+  --shadow-card: 0 1px 2px rgb(16 24 20 / 0.04), 0 1px 3px rgb(16 24 20 / 0.05);
+  --shadow-pop: 0 12px 32px -8px rgb(16 24 20 / 0.16), 0 4px 8px -4px rgb(16 24 20 / 0.07);
+  /* Chart roles (validated: dataviz reference slots 1-2, light surface #ffffff). */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --chart-grid: #e9eeeb;
+  --chart-axis: #848d88;
+  --meter-track: #e9eeeb;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0f0f0e;
+  --surface: #171716;
+  --surface-2: #1c1c1a;
+  --surface-3: #252421;
+  --line: #2b2a27;
+  --line-strong: #3b3a35;
+  --ink: #edebe6;
+  --ink-2: #cdc9c0;
+  --muted: #8f8a81;
+  --brand: #4cc49a;
+  --brand-strong: #74d6b2;
+  --on-brand: #06281c;
+  --accent: #e2a73c;
+  --sidebar: #070908;
+  --sidebar-line: rgb(255 255 255 / 0.09);
+  --sidebar-accent: #7fdcb5;
+  --ring: rgb(76 196 154 / 0.35);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  /* Chart roles (validated against dark surface #171716). */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --chart-grid: #262522;
+  --chart-axis: #79746b;
+  --meter-track: #262522;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-sidebar: var(--sidebar);
+  --font-sans: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-slide-in: slide-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-pop-in: pop-in 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-shimmer: shimmer 1.6s linear infinite;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hidden routes stay mounted under Activity; keep their modal scroll lock from leaking. */
+html[data-modal-open="true"],
+html[data-modal-open="true"] .app-scroll {
+  overflow: hidden;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--brand) 25%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility skeleton {
+  background-image: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 50%, var(--surface-3) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: 0.5rem;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
+
+/* ---------- Phones ---------- */
+
+/*
+ * Tables marked .table-stack become a list of cards below 768px: the first cell is the
+ * card title, every other cell shows its column label (data-label, filled in from the
+ * header by useStackedTableLabels) beside its value. Plain CSS outside Tailwind's layers,
+ * so it wins over the desktop utility classes on the same elements.
+ */
+@media (max-width: 767.98px) {
+  table.table-stack {
+    min-width: 0;
+  }
+  table.table-stack > thead {
+    display: none;
+  }
+  table.table-stack,
+  table.table-stack > tbody,
+  table.table-stack > tfoot,
+  table.table-stack > tbody > tr,
+  table.table-stack > tfoot > tr {
+    display: block;
+    width: 100%;
+  }
+  table.table-stack > tbody > tr {
+    position: relative;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  table.table-stack > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table.table-stack > tfoot > tr {
+    padding: 0.5rem 1rem;
+  }
+  table.table-stack > tbody > tr > td,
+  table.table-stack > tfoot > tr > td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: 1.75rem;
+    padding: 0.2rem 0;
+    text-align: right;
+    white-space: normal;
+  }
+  table.table-stack > tbody > tr > td::before,
+  table.table-stack > tfoot > tr > td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--muted);
+  }
+  table.table-stack > tbody > tr > td:not([data-label])::before,
+  table.table-stack > tbody > tr > td[data-label=""]::before,
+  table.table-stack > tfoot > tr > td:not([data-label])::before,
+  table.table-stack > tfoot > tr > td[data-label=""]::before {
+    content: none;
+  }
+  /* First cell: the card title, full width and left aligned. */
+  table.table-stack > tbody > tr > td:first-child {
+    display: block;
+    padding: 0 2.5rem 0.4rem 0;
+    text-align: left;
+  }
+  table.table-stack > tbody > tr > td:first-child::before {
+    content: none;
+  }
+  /* Row actions (remove line, menus) sit in the card's top-right corner. */
+  table.table-stack > tbody > tr > td[data-cell="actions"] {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+  }
+  table.table-stack > tbody > tr > td[data-cell="actions"]::before,
+  table.table-stack td[data-mobile="hide"] {
+    display: none;
+  }
+  table.table-stack > tbody > tr > td > *:not(:only-child) {
+    min-width: 0;
+  }
+  /* Inputs inside stacked cells take the free width instead of their desktop column width. */
+  table.table-stack > tbody > tr > td > input,
+  table.table-stack > tbody > tr > td > div:has(> input) {
+    max-width: 11rem;
+  }
+
+  /* 16px text in form controls stops iOS Safari zooming the page on focus. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Room for the fixed bottom tab bar on phones, including the home-indicator inset. */
+.pb-tabbar {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .pb-tabbar {
+    padding-bottom: 2rem;
+  }
 }

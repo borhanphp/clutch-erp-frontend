@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Package, Plus, Search } from "lucide-react";
+import { http } from "@/lib/api";
+import { qty, money } from "@/lib/format";
+import { useDebounced, useScopedQuery } from "@/lib/hooks";
+import { cn } from "@/lib/utils";
+
+export interface LookupProduct {
+  id: number;
+  sku: string;
+  name: string;
+  cost_price: number;
+  sell_price: number;
+  tax_rate: number;
+  unit_id: number | null;
+  allow_negative_stock: boolean;
+  on_hand: number;
+  unit?: { id: number; short_name: string } | null;
+}
+
+interface ProductPickerProps {
+  onSelect: (product: LookupProduct) => void;
+  /** Show availability at this branch (otherwise across the current scope). */
+  branchId?: number | null;
+  excludeIds?: number[];
+  /** Which price to show next to each result. */
+  priceField?: "cost_price" | "sell_price";
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+/** Searchable product combobox used when adding lines to documents. */
+export function ProductPicker({ onSelect, branchId, excludeIds = [], priceField = "sell_price", placeholder = "Search products by name, SKU or barcode…", disabled }: ProductPickerProps) {
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const search = useDebounced(term, 200);
+
+  const { data, isFetching } = useScopedQuery(
+    ["products", "lookup", search, branchId ?? "scope"],
+    () => http.get<LookupProduct[]>("products/lookup", { search, branch_id: branchId ?? undefined }),
+    { enabled: open, staleTime: 15_000 },
+  );
+
+  const results = (data ?? []).filter((p) => !excludeIds.includes(p.id));
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [open]);
+
+  const choose = (product: LookupProduct | undefined) => {
+    if (!product) return;
+    onSelect(product);
+    setTerm("");
+    setActive(0);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+      <input
+        value={term}
+        disabled={disabled}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setTerm(e.target.value);
+          setOpen(true);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((i) => Math.min(results.length - 1, i + 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => Math.max(0, i - 1));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            choose(results[active]);
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+        placeholder={placeholder}
+        className="h-10.5 w-full rounded-xl border border-dashed border-line-strong bg-surface-2 pr-3 pl-9 text-sm transition placeholder:text-muted hover:border-brand/50 focus:border-solid focus:border-brand focus:bg-surface focus:ring-4 focus:ring-[var(--ring)] focus:outline-none"
+      />
+      {open && (
+        <div className="animate-pop-in absolute z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-pop">
+          {results.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">{isFetching ? "Searching…" : "No matching products"}</p>}
+          {results.map((product, index) => {
+            const low = product.on_hand <= 0;
+            return (
+              <button
+                key={product.id}
+                type="button"
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(product)}
+                className={cn("flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left", index === active && "bg-brand/[0.07]")}
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+                  <Package className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{product.name}</span>
+                  <span className="block font-mono text-[11px] text-muted">{product.sku}</span>
+                </span>
+                <span className="text-right text-xs">
+                  <span className="block font-semibold">{money(product[priceField])}</span>
+                  <span className={cn("block", low ? "text-red-500" : "text-muted")}>{qty(product.on_hand, product.unit?.short_name)} on hand</span>
+                </span>
+                {index === active && <Plus className="h-4 w-4 text-brand" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
