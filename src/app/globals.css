@@ -124,6 +124,16 @@ html[data-modal-open="true"] .app-scroll {
   overflow: hidden;
 }
 
+/* Keep browser-autofilled fields on the theme instead of the default blue/yellow fill. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-out 0s;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--brand) 25%, transparent);
 }
