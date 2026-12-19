@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Building, Building2, Globe, Lock, Mail, Phone, Save, Store, Users } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building, Building2, Globe, ImagePlus, Lock, Mail, Phone, Save, Store, Users } from "lucide-react";
 import { http } from "@/lib/api";
 import { useApiMutation, usePermissions } from "@/lib/hooks";
 import type { Organization } from "@/lib/types";
@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, FormGrid, Input, Select } from "@/components/ui/form";
 import { PageHeader, Skeleton } from "@/components/ui/misc";
-import { CURRENCIES } from "@/components/settings/shared";
+import { LogoMark } from "@/components/layout/logo";
+import { CURRENCIES, ImageActions } from "@/components/settings/shared";
 
 interface OrganizationPayload {
   organization: Organization;
@@ -106,6 +107,7 @@ function OrganizationForm({ organization }: { organization: Organization }) {
           }
         />
         <CardBody className="space-y-6">
+          <OrganizationLogo organization={organization} canEdit={!readOnly} />
           <fieldset disabled={readOnly} className="space-y-4">
             <FormGrid>
               <Field label="Display name" required error={err("name")}>
@@ -180,6 +182,36 @@ function OrganizationForm({ organization }: { organization: Organization }) {
   );
 }
 
+function OrganizationLogo({ organization, canEdit }: { organization: Organization; canEdit: boolean }) {
+  const { refresh } = useSession();
+  const queryClient = useQueryClient();
+
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-line bg-surface-2 p-4">
+      <LogoMark src={organization.logo_url} className="h-16 w-16 rounded-xl shadow-card [&>svg]:h-8 [&>svg]:w-8" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">Logo</p>
+        <p className="mb-2 text-xs text-muted">Shown at the top of the sidebar. JPG, PNG or WebP, up to 2 MB. Square logos fit best.</p>
+        {canEdit && (
+          <ImageActions<Organization>
+            path="organization/logo"
+            field="logo"
+            hasImage={!!organization.logo_url}
+            addLabel="Upload logo"
+            changeLabel="Change logo"
+            icon={<ImagePlus className="h-4 w-4" />}
+            saved="Logo"
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: ["admin", "organization"] });
+              void refresh();
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OrganizationSummary({ data }: { data?: OrganizationPayload }) {
   const stats = [
     { label: "Companies", value: data?.stats.companies, icon: Building2 },
@@ -191,7 +223,10 @@ function OrganizationSummary({ data }: { data?: OrganizationPayload }) {
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-2xl bg-sidebar p-6 text-white shadow-card">
         <div className="relative">
-          <p className="text-[11px] font-bold tracking-[0.12em] text-[var(--sidebar-accent)] uppercase">Organization</p>
+          <div className="flex items-center gap-3">
+            {data?.organization.logo_url && <LogoMark src={data.organization.logo_url} className="h-11 w-11" />}
+            <p className="text-[11px] font-bold tracking-[0.12em] text-[var(--sidebar-accent)] uppercase">Organization</p>
+          </div>
           <p className="mt-2 text-2xl font-bold tracking-tight">{data?.organization.name ?? "—"}</p>
           <p className="mt-1 text-sm text-stone-400">{data?.organization.legal_name ?? "No legal name set"}</p>
           <div className="mt-6 grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">

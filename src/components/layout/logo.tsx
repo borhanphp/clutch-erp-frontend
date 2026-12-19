@@ -1,6 +1,16 @@
 import { cn } from "@/lib/utils";
 
-export function LogoMark({ className }: { className?: string }) {
+/** The organization's logo when one is uploaded, otherwise the app's mark. */
+export function LogoMark({ className, src }: { className?: string; src?: string | null }) {
+  if (src) {
+    return (
+      <div className={cn("relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white", className)}>
+        {/* Plain img: logos are served from the API's storage, whose host differs per deployment. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" className="h-full w-full object-contain" />
+      </div>
+    );
+  }
   return (
     <div className={cn("relative flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-on-brand", className)}>
       <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden>

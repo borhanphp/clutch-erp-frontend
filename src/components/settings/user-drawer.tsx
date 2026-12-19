@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Building2, KeyRound, ShieldCheck, Store, Warehouse } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Building2, Camera, KeyRound, ShieldCheck, Store, Warehouse } from "lucide-react";
 import { http } from "@/lib/api";
 import { useApiMutation } from "@/lib/hooks";
 import type { ManagedUser, Role } from "@/lib/types";
@@ -9,9 +10,9 @@ import { cn, ROLE_LABELS } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormGrid, Input, Switch } from "@/components/ui/form";
-import { CompanyMark } from "@/components/ui/misc";
+import { Avatar, CompanyMark } from "@/components/ui/misc";
 import { Drawer } from "@/components/ui/overlay";
-import { ROLE_DESCRIPTIONS, ROLE_RANK, SectionTitle } from "./shared";
+import { ImageActions, ROLE_DESCRIPTIONS, ROLE_RANK, SectionTitle } from "./shared";
 
 interface UserDrawerProps {
   user: ManagedUser | null;
@@ -40,6 +41,9 @@ export function UserDrawer({ user, onClose }: UserDrawerProps) {
     branch_ids: user?.branches?.map((b) => b.id) ?? [],
   });
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const queryClient = useQueryClient();
+  // The picture saves on its own, straight away, so it is tracked apart from the form.
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url ?? null);
   const toggle = (key: "company_ids" | "branch_ids", id: number) =>
     setForm((f) => ({ ...f, [key]: f[key].includes(id) ? f[key].filter((x) => x !== id) : [...f[key], id] }));
 
@@ -86,6 +90,25 @@ export function UserDrawer({ user, onClose }: UserDrawerProps) {
       <form id="user-form" onSubmit={submit} className="space-y-7">
         <section>
           <SectionTitle>Profile</SectionTitle>
+          {user && (
+            <div className="mb-4 flex items-center gap-4">
+              <Avatar name={form.name || user.name} src={avatarUrl} size="lg" className="h-16 w-16 text-lg" />
+              <ImageActions<ManagedUser>
+                path={`users/${user.id}/avatar`}
+                field="avatar"
+                hasImage={!!avatarUrl}
+                addLabel="Add photo"
+                changeLabel="Change photo"
+                icon={<Camera className="h-4 w-4" />}
+                saved="Profile picture"
+                onSaved={(updated) => {
+                  setAvatarUrl(updated.avatar_url);
+                  void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === "admin" && query.queryKey[1] === "users" });
+                  if (isSelf) void session.refresh();
+                }}
+              />
+            </div>
+          )}
           <FormGrid>
             <Field label="Full name" required error={err("name")}>
               {(id) => <Input id={id} value={form.name} onChange={(e) => set("name", e.target.value)} invalid={!!err("name")} autoFocus />}

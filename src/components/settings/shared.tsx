@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { ShieldOff } from "lucide-react";
+import { ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { http } from "@/lib/api";
+import { useApiMutation } from "@/lib/hooks";
 import type { Role } from "@/lib/types";
 import type { Tone } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -97,5 +99,55 @@ export function ImageFileButton({
         {children}
       </Button>
     </>
+  );
+}
+
+/**
+ * Upload / change / remove buttons for one image that saves straight away
+ * (a profile picture or the organization logo).
+ */
+export function ImageActions<T>({
+  path,
+  field,
+  hasImage,
+  addLabel,
+  changeLabel,
+  icon,
+  saved,
+  onSaved,
+}: {
+  /** Endpoint that takes a POST with the file and a DELETE to remove it. */
+  path: string;
+  field: string;
+  hasImage: boolean;
+  addLabel: string;
+  changeLabel: string;
+  icon?: ReactNode;
+  /** Toast nouns, e.g. "Profile picture". */
+  saved: string;
+  onSaved: (result: T) => void;
+}) {
+  const upload = useApiMutation(
+    (file: File) => {
+      const form = new FormData();
+      form.append(field, file);
+      return http.upload<T>(path, form);
+    },
+    { success: `${saved} updated`, onSuccess: onSaved },
+  );
+  const remove = useApiMutation(() => http.delete<T>(path), { success: `${saved} removed`, onSuccess: onSaved });
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ImageFileButton icon={icon} loading={upload.isPending} disabled={busy} onFile={(file) => upload.mutate(file)}>
+        {hasImage ? changeLabel : addLabel}
+      </ImageFileButton>
+      {hasImage && (
+        <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} loading={remove.isPending} disabled={busy} onClick={() => remove.mutate()}>
+          Remove
+        </Button>
+      )}
+    </div>
   );
 }

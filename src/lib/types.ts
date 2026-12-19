@@ -21,6 +21,7 @@ export interface User {
 export interface Organization {
   id: number;
   name: string;
+  logo_url: string | null;
   legal_name: string | null;
   email: string | null;
   phone: string | null;

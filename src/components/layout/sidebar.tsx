@@ -47,7 +47,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-sidebar text-stone-300">
       <div className="relative flex items-center gap-3 px-5 pt-6 pb-5">
-        <LogoMark />
+        <LogoMark src={organization.logo_url} />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-bold tracking-tight text-white">
             {organization.name}
