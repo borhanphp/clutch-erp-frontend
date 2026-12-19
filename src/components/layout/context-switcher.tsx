@@ -3,7 +3,7 @@
 import { Building2, Check, ChevronsUpDown, Layers, Store, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
-import { Dropdown } from "@/components/ui/misc";
+import { CompanyMark, Dropdown } from "@/components/ui/misc";
 
 const branchIcon = { warehouse: Warehouse, store: Store, office: Building2 };
 
@@ -20,9 +20,7 @@ export function ContextSwitcher() {
             onClick={toggle}
             className={cn("flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-surface-3", open && "bg-surface-3")}
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ background: company.color }}>
-              {company.code.slice(0, 2)}
-            </span>
+            <CompanyMark company={company} className="h-6 w-6" />
             <span className="hidden min-w-0 sm:block">
               <span className="block truncate text-[13px] leading-tight font-semibold">{company.name}</span>
             </span>
@@ -42,9 +40,7 @@ export function ContextSwitcher() {
                 }}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-surface-3"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ background: c.color }}>
-                  {c.code.slice(0, 2)}
-                </span>
+                <CompanyMark company={c} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{c.name}</span>
                   <span className="block text-xs text-muted">

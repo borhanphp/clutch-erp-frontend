@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
-import { http } from "@/lib/api";
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, ImagePlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { ApiError, http } from "@/lib/api";
 import { useApiMutation } from "@/lib/hooks";
 import type { Company } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Field, FormGrid, Input, Select, Switch } from "@/components/ui/form";
+import { CompanyMark } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/overlay";
-import { COMPANY_COLORS, CURRENCIES } from "./shared";
+import { COMPANY_COLORS, CURRENCIES, ImageFileButton } from "./shared";
 
 interface CompanyModalProps {
   company: Company | null;
@@ -34,8 +36,33 @@ export function CompanyModal({ company, onClose }: CompanyModalProps) {
   });
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
 
+  // The logo is chosen with the rest of the form and sent once the company is saved.
+  const [newLogo, setNewLogo] = useState<{ file: File; preview: string } | null>(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
+  // Free each preview once it is replaced or the modal closes.
+  useEffect(() => {
+    if (!newLogo) return;
+    return () => URL.revokeObjectURL(newLogo.preview);
+  }, [newLogo]);
+  const shownLogo = newLogo ? newLogo.preview : removeLogo ? null : (company?.logo_url ?? null);
+
   const save = useApiMutation(
-    (body: typeof form) => (company ? http.put<Company>(`companies/${company.id}`, body) : http.post<Company>("companies", body)),
+    async (body: typeof form) => {
+      const saved = company ? await http.put<Company>(`companies/${company.id}`, body) : await http.post<Company>("companies", body);
+      try {
+        if (newLogo) {
+          const upload = new FormData();
+          upload.append("logo", newLogo.file);
+          await http.upload(`companies/${saved.id}/logo`, upload);
+        } else if (removeLogo && company?.logo_url) {
+          await http.delete(`companies/${saved.id}/logo`);
+        }
+      } catch (error) {
+        // The company itself is saved; say so rather than leave the form open to create it twice.
+        toast.error(`Company saved, but the logo was not: ${error instanceof ApiError ? error.message : "upload failed."}`);
+      }
+      return saved;
+    },
     {
       invalidate: [["admin", "companies"], ["admin", "branches"]],
       success: company ? "Company updated" : "Company created",
@@ -71,13 +98,36 @@ export function CompanyModal({ company, onClose }: CompanyModalProps) {
       }
     >
       <form id="company-form" onSubmit={submit} className="space-y-5">
-        <div className="flex items-center gap-4 rounded-xl border border-line bg-surface-2 p-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl text-sm font-bold text-white shadow-card" style={{ background: form.color }}>
-            {(form.code || "CO").slice(0, 2).toUpperCase()}
-          </span>
+        <div className="flex items-start gap-4 rounded-xl border border-line bg-surface-2 p-4">
+          <CompanyMark company={{ code: form.code || "CO", color: form.color, logo_url: shownLogo }} className="h-16 w-16 rounded-xl text-base shadow-card" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{form.name || "Company name"}</p>
-            <p className="text-xs text-muted">Brand colour</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <ImageFileButton
+                icon={<ImagePlus className="h-4 w-4" />}
+                onFile={(file) => {
+                  setNewLogo({ file, preview: URL.createObjectURL(file) });
+                  setRemoveLogo(false);
+                }}
+              >
+                {shownLogo ? "Change logo" : "Upload logo"}
+              </ImageFileButton>
+              {shownLogo && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Trash2 className="h-4 w-4" />}
+                  onClick={() => {
+                    setNewLogo(null);
+                    setRemoveLogo(true);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+              <span className="text-xs text-muted">JPG, PNG or WebP, up to 2 MB. Square logos fit best.</span>
+            </div>
+            <p className="mt-3 text-xs text-muted">Brand colour</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {COMPANY_COLORS.map((color) => (
                 <button

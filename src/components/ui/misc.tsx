@@ -202,13 +202,43 @@ export function EmptyState({ icon, title, description, action }: { icon: ReactNo
 
 const avatarColors = ["bg-[#2d6a57]", "bg-[#3b5b7e]", "bg-[#8a5a2b]", "bg-[#6d4c6a]", "bg-[#55652c]", "bg-[#8c3f36]"];
 
-export function Avatar({ name, size = "md", className }: { name: string; size?: "sm" | "md" | "lg"; className?: string }) {
+export function Avatar({ name, src, size = "md", className }: { name: string; src?: string | null; size?: "sm" | "md" | "lg"; className?: string }) {
   const color = avatarColors[name.split("").reduce((sum, c) => sum + c.charCodeAt(0), 0) % avatarColors.length];
   const sizes = { sm: "h-7 w-7 text-[11px]", md: "h-9 w-9 text-xs", lg: "h-12 w-12 text-sm" };
+  if (src) {
+    // Plain img: pictures are served from the API's storage, whose host differs per deployment.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={name} className={cn("shrink-0 rounded-full bg-surface-3 object-cover", sizes[size], className)} />;
+  }
   return (
     <div className={cn("flex shrink-0 items-center justify-center rounded-full font-bold text-white", color, sizes[size], className)}>
       {initials(name)}
     </div>
+  );
+}
+
+/* ---------- Company mark ---------- */
+
+/**
+ * The company's logo, or its colour badge with the first letters of its code when it has none.
+ * Size it with className (defaults to 28px).
+ */
+export function CompanyMark({ company, className }: { company: { code: string; color: string; logo_url?: string | null }; className?: string }) {
+  if (company.logo_url) {
+    return (
+      <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={company.logo_url} alt="" className="h-full w-full object-contain" />
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white", className)}
+      style={{ background: company.color }}
+    >
+      {company.code.slice(0, 2).toUpperCase()}
+    </span>
   );
 }
 

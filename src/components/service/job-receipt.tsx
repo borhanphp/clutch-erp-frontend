@@ -21,10 +21,16 @@ export function JobReceipt({ job, copy }: { job: ServiceJob; copy: ReceiptCopy }
   return (
     <div className="mx-auto max-w-[780px] bg-white p-2 text-[13px] text-stone-900 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
       <header className="flex items-start justify-between gap-6 border-b-2 border-indigo-800 pb-3">
-        <div>
-          <p className="text-2xl font-extrabold tracking-tight text-indigo-900">{shop?.name ?? branch?.name}</p>
-          {shop?.legal_name && shop.legal_name !== shop.name && <p className="text-xs text-stone-600">{shop.legal_name}</p>}
-          <p className="mt-0.5 text-xs font-semibold tracking-[0.18em] text-indigo-700 uppercase">Mobile servicing</p>
+        <div className="flex items-center gap-3">
+          {shop?.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shop.logo_url} alt="" className="h-14 w-14 shrink-0 object-contain" />
+          )}
+          <div>
+            <p className="text-2xl font-extrabold tracking-tight text-indigo-900">{shop?.name ?? branch?.name}</p>
+            {shop?.legal_name && shop.legal_name !== shop.name && <p className="text-xs text-stone-600">{shop.legal_name}</p>}
+            <p className="mt-0.5 text-xs font-semibold tracking-[0.18em] text-indigo-700 uppercase">Mobile servicing</p>
+          </div>
         </div>
         <div className="text-right text-xs leading-5 text-stone-700">
           {branch?.name && <p className="font-semibold text-stone-900">{branch.name}</p>}

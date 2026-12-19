@@ -17,6 +17,7 @@ import { TrendChart } from "@/components/charts/trend-chart";
 import { CategoryChip, SignedQty } from "@/components/inventory/bits";
 import type { ProductDetail } from "@/components/catalog/types";
 import { ProductForecastCard } from "@/components/purchasing/reorder/product-forecast-card";
+import { ProductPhotos } from "@/components/catalog/product-photos";
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -156,11 +157,15 @@ export default function ProductDetailPage() {
               {product.lead_time_days ? <DetailRow label="Lead time">{product.lead_time_days} days</DetailRow> : null}
               <DetailRow label="Negative stock">{product.allow_negative_stock ? "Allowed" : "Not allowed"}</DetailRow>
               <DetailRow label="Status">{product.is_active ? "Active" : "Inactive"}</DetailRow>
+              <DetailRow label="On website">{product.is_online ? (product.is_featured ? "Yes, featured" : "Yes") : "No"}</DetailRow>
+              {product.is_online && product.compare_at_price ? <DetailRow label="Was price">{money(product.compare_at_price)}</DetailRow> : null}
             </dl>
             {product.description && <p className="mt-4 rounded-xl bg-surface-2 p-3.5 text-sm whitespace-pre-line text-ink-2">{product.description}</p>}
           </CardBody>
         </Card>
       </div>
+
+      <ProductPhotos productId={product.id} images={product.images ?? []} canEdit={permissions.manageInventory} />
 
       <ProductForecastCard productId={product.id} />
 

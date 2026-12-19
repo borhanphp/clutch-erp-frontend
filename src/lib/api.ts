@@ -83,7 +83,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   let body: BodyInit | undefined;
-  if (options.body !== undefined) {
+  if (options.body instanceof FormData) {
+    // The browser sets the multipart boundary itself.
+    body = options.body;
+  } else if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
@@ -124,4 +127,6 @@ export const http = {
   post: <T>(path: string, body?: unknown) => api<T>(path, { method: "POST", body: body ?? {} }),
   put: <T>(path: string, body?: unknown) => api<T>(path, { method: "PUT", body: body ?? {} }),
   delete: <T>(path: string) => api<T>(path, { method: "DELETE" }),
+  /** POST a multipart form, e.g. a file upload. */
+  upload: <T>(path: string, form: FormData) => api<T>(path, { method: "POST", body: form }),
 };

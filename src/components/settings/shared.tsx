@@ -1,8 +1,11 @@
 "use client";
 
+import { useRef, type ReactNode } from "react";
 import { ShieldOff } from "lucide-react";
+import { toast } from "sonner";
 import type { Role } from "@/lib/types";
 import type { Tone } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/misc";
 
@@ -41,4 +44,58 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
 /** Form section heading used inside drawers and modals. */
 export function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 text-[11px] font-bold tracking-[0.1em] text-muted uppercase">{children}</h3>;
+}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * A button that opens the file chooser for one logo or profile picture.
+ * Checks type and size first, so a wrong file is caught before it uploads.
+ */
+export function ImageFileButton({
+  children,
+  onFile,
+  icon,
+  loading,
+  disabled,
+}: {
+  children: ReactNode;
+  onFile: (file: File) => void;
+  icon?: ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+
+  const pick = (file: File | undefined) => {
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) {
+      toast.error("Use a JPG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("The image must be 2 MB or smaller.");
+      return;
+    }
+    onFile(file);
+  };
+
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_TYPES.join(",")}
+        className="hidden"
+        onChange={(event) => {
+          pick(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <Button size="sm" variant="secondary" icon={icon} loading={loading} disabled={disabled} onClick={() => input.current?.click()}>
+        {children}
+      </Button>
+    </>
+  );
 }

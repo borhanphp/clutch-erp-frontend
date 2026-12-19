@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BadgeCheck, Briefcase, Clock, KeyRound, Lock, Mail, Phone, Save, ShieldCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Briefcase, Camera, Clock, KeyRound, Lock, Mail, Phone, Save, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { http } from "@/lib/api";
 import { ago, dateTime } from "@/lib/format";
 import { useApiMutation } from "@/lib/hooks";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, FormGrid, Input } from "@/components/ui/form";
 import { Avatar, PageHeader } from "@/components/ui/misc";
-import { ROLE_DESCRIPTIONS, ROLE_TONES } from "@/components/settings/shared";
+import { ImageFileButton, ROLE_DESCRIPTIONS, ROLE_TONES } from "@/components/settings/shared";
 
 interface ProfileBody {
   name: string;
@@ -44,7 +44,8 @@ export default function ProfilePage() {
         <Card className="h-fit overflow-hidden">
           <div className="h-24 bg-sidebar" />
           <div className="-mt-10 px-6 pb-6">
-            <Avatar name={user.name} size="lg" className="h-20 w-20 text-xl ring-4 ring-surface" />
+            <Avatar name={user.name} src={user.avatar_url} size="lg" className="h-20 w-20 text-xl ring-4 ring-surface" />
+            <ProfilePicture user={user} />
             <p className="mt-3 text-lg font-bold tracking-tight">{user.name}</p>
             <p className="text-sm text-muted">{user.job_title ?? "No job title"}</p>
             <div className="mt-3">
@@ -65,6 +66,36 @@ export default function ProfilePage() {
           </div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function ProfilePicture({ user }: { user: User }) {
+  const { refresh } = useSession();
+  const upload = useApiMutation(
+    (file: File) => {
+      const form = new FormData();
+      form.append("avatar", file);
+      return http.upload<User>("auth/avatar", form);
+    },
+    { success: "Profile picture updated", onSuccess: () => void refresh() },
+  );
+  const remove = useApiMutation(() => http.delete<User>("auth/avatar"), {
+    success: "Profile picture removed",
+    onSuccess: () => void refresh(),
+  });
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <ImageFileButton icon={<Camera className="h-4 w-4" />} loading={upload.isPending} disabled={busy} onFile={(file) => upload.mutate(file)}>
+        {user.avatar_url ? "Change photo" : "Add photo"}
+      </ImageFileButton>
+      {user.avatar_url && (
+        <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} loading={remove.isPending} disabled={busy} onClick={() => remove.mutate()}>
+          Remove
+        </Button>
+      )}
     </div>
   );
 }

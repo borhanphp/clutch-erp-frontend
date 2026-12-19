@@ -6,6 +6,7 @@ export interface User {
   email: string;
   phone: string | null;
   job_title: string | null;
+  avatar_url: string | null;
   role: Role;
   role_label: string;
   is_active: boolean;
@@ -57,6 +58,8 @@ export interface CompanyRef {
   name: string;
   code: string;
   color: string;
+  /** Only present where the API selects the logo column. */
+  logo_url?: string | null;
 }
 
 export interface Company extends CompanyRef {
@@ -91,6 +94,9 @@ export interface Category {
   name: string;
   description: string | null;
   color: string;
+  slug: string;
+  is_online: boolean;
+  sort_order: number;
   products_count?: number;
 }
 
@@ -111,9 +117,12 @@ export interface Product {
   sku: string;
   barcode: string | null;
   name: string;
+  slug: string;
   description: string | null;
+  online_description: string | null;
   cost_price: number;
   sell_price: number;
+  compare_at_price: number | null;
   tax_rate: number;
   reorder_level: number;
   reorder_quantity: number;
@@ -122,13 +131,44 @@ export interface Product {
   auto_reorder: boolean;
   allow_negative_stock: boolean;
   is_active: boolean;
+  is_online: boolean;
+  is_featured: boolean;
   created_at: string;
+  images?: ProductImage[];
   preferred_supplier?: { id: number; name: string; lead_time_days: number } | null;
   on_hand?: number;
   stock_value?: number;
   category?: Pick<Category, "id" | "name" | "color"> | null;
   unit?: Pick<Unit, "id" | "name" | "short_name"> | null;
   branches?: { branch_id: number; product_id: number; quantity: number; avg_cost: number }[];
+}
+
+export interface ProductImage {
+  id: number;
+  product_id: number;
+  url: string;
+  alt: string | null;
+  sort_order: number;
+}
+
+/** GET/PUT online-store: the company's web shop. */
+export interface OnlineStoreSettings {
+  id: number;
+  is_enabled: boolean;
+  slug: string;
+  domain: string | null;
+  name: string;
+  tagline: string | null;
+  fulfilment_branch_id: number | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  address: string | null;
+  delivery_charge_inside: number;
+  delivery_charge_outside: number;
+  free_delivery_over: number | null;
+  cash_on_delivery: boolean;
+  low_stock_threshold: number;
+  stats: { published_products: number; published_without_photos: number };
 }
 
 export interface Partner {
@@ -327,7 +367,7 @@ export interface ServiceJob {
   items?: ServiceJobItem[];
   customer?: { id: number; name: string; phone: string | null } | null;
   branch?: Partial<Branch> & BranchRef;
-  company?: Pick<Company, "id" | "name" | "legal_name" | "phone" | "email" | "address">;
+  company?: Pick<Company, "id" | "name" | "legal_name" | "phone" | "email" | "address" | "logo_url">;
   creator?: UserRef | null;
 }
 
@@ -403,6 +443,7 @@ export interface ManagedUser {
   email: string;
   phone: string | null;
   job_title: string | null;
+  avatar_url: string | null;
   role: Role;
   is_active: boolean;
   last_login_at: string | null;
@@ -487,6 +528,8 @@ export interface ReorderLine {
   supplier: { id: number; name: string; is_active: boolean } | null;
   on_hand: number;
   on_order: number;
+  /** Held for confirmed sales orders. */
+  reserved: number;
   position: number;
   daily_demand: number;
   forecast_30: number;

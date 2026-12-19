@@ -23,12 +23,13 @@ export default function ProductsPage() {
   const [categoryId, setCategoryId] = useState("");
   const [status, setStatus] = useState("active");
   const [stock, setStock] = useState("");
+  const [online, setOnline] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
 
   const categories = useScopedQuery(["categories"], () => http.get<Category[]>("categories"));
-  const { data, isLoading, isFetching } = useScopedQuery(["products", "list", { debounced, categoryId, status, stock, page }], () =>
-    http.get<Paginated<Product>>("products", { search: debounced, category_id: categoryId, status, stock, page }),
+  const { data, isLoading, isFetching } = useScopedQuery(["products", "list", { debounced, categoryId, status, stock, online, page }], () =>
+    http.get<Paginated<Product>>("products", { search: debounced, category_id: categoryId, status, stock, online, page }),
   );
 
   const resetPage = <T,>(setter: (v: T) => void) => (value: T) => {
@@ -111,6 +112,11 @@ export default function ProductsPage() {
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </Select>
+          <Select value={online} onChange={(e) => resetPage(setOnline)(e.target.value)} className="lg:w-40" aria-label="Website">
+            <option value="">Website: any</option>
+            <option value="1">On website</option>
+            <option value="0">Not on website</option>
+          </Select>
         </FilterBar>
         <DataTable
           columns={columns}
@@ -122,7 +128,7 @@ export default function ProductsPage() {
             <EmptyState
               icon={<Package className="h-6 w-6" />}
               title="No products found"
-              description={debounced || categoryId || stock ? "Try a different search or filter." : "Add your first product to start tracking stock."}
+              description={debounced || categoryId || stock || online ? "Try a different search or filter." : "Add your first product to start tracking stock."}
             />
           }
           footer={<Pagination page={data} onChange={setPage} />}

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Check, FolderTree, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, EyeOff, FolderTree, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { http } from "@/lib/api";
 import { useApiMutation, usePermissions, useScopedQuery, useTransientState } from "@/lib/hooks";
 import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Textarea } from "@/components/ui/form";
+import { Field, FormGrid, Input, Switch, Textarea } from "@/components/ui/form";
 import { ConfirmDialog, Modal } from "@/components/ui/overlay";
 import { Dropdown, EmptyState, MenuItem, PageHeader, Skeleton } from "@/components/ui/misc";
 
@@ -103,7 +103,14 @@ export default function CategoriesPage() {
                     </Dropdown>
                   )}
                 </div>
-                <h3 className="relative mt-4 truncate text-base font-semibold">{category.name}</h3>
+                <h3 className="relative mt-4 flex items-center gap-1.5 truncate text-base font-semibold">
+                  {category.name}
+                  {!category.is_online && (
+                    <span title="Hidden from the website" className="text-muted">
+                      <EyeOff className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </h3>
                 <p className="relative mt-0.5 line-clamp-2 min-h-[2.5rem] text-sm text-muted">{category.description || "No description"}</p>
                 <div className="relative mt-4 flex items-center justify-between text-xs">
                   <span className="font-semibold text-ink">
@@ -140,6 +147,8 @@ function CategoryModal({ category, onClose }: { category?: Category; onClose: ()
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
   const [color, setColor] = useState(category?.color ?? SWATCHES[0]);
+  const [isOnline, setIsOnline] = useState(category?.is_online ?? true);
+  const [sortOrder, setSortOrder] = useState(category ? String(category.sort_order) : "0");
 
   const save = useApiMutation(
     (payload: Record<string, unknown>) => (category ? http.put<Category>(`categories/${category.id}`, payload) : http.post<Category>("categories", payload)),
@@ -149,7 +158,7 @@ function CategoryModal({ category, onClose }: { category?: Category; onClose: ()
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({ name, description: description || null, color });
+    save.mutate({ name, description: description || null, color, is_online: isOnline, sort_order: Number(sortOrder) || 0 });
   };
 
   return (
@@ -193,6 +202,16 @@ function CategoryModal({ category, onClose }: { category?: Category; onClose: ()
             </div>
           )}
         </Field>
+        <div className="space-y-4 rounded-xl border border-line bg-surface-2 p-4">
+          <Switch checked={isOnline} onChange={setIsOnline} label="Show on website" description="Hidden categories also hide their products from the online shop." />
+          {isOnline && (
+            <FormGrid>
+              <Field label="Menu position" hint="Lower numbers come first" error={errors.sort_order?.[0]}>
+                {(id) => <Input id={id} type="number" inputMode="numeric" min="0" max="9999" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />}
+              </Field>
+            </FormGrid>
+          )}
+        </div>
       </form>
     </Modal>
   );

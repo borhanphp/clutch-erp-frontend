@@ -10,7 +10,7 @@ import { useSession } from "@/providers/session-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
+import { CompanyMark, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { CompanyModal } from "@/components/settings/company-modal";
 import { NoAccess } from "@/components/settings/shared";
@@ -127,9 +127,7 @@ function CompanyCard({ company, canDelete, onEdit, onDelete }: { company: Compan
       <div className="relative p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white shadow-card" style={{ background: company.color }}>
-              {company.code.slice(0, 2)}
-            </span>
+            <CompanyMark company={company} className="h-11 w-11 rounded-xl text-sm shadow-card" />
             <div className="min-w-0">
               <p className="truncate text-base font-semibold">{company.name}</p>
               <p className="truncate text-xs text-muted">{company.legal_name ?? "No legal name"}</p>

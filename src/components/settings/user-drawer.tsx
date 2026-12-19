@@ -9,6 +9,7 @@ import { cn, ROLE_LABELS } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormGrid, Input, Switch } from "@/components/ui/form";
+import { CompanyMark } from "@/components/ui/misc";
 import { Drawer } from "@/components/ui/overlay";
 import { ROLE_DESCRIPTIONS, ROLE_RANK, SectionTitle } from "./shared";
 
@@ -162,9 +163,7 @@ export function UserDrawer({ user, onClose }: UserDrawerProps) {
                     )}
                   >
                     <Checkbox checked={form.company_ids.includes(company.id)} onChange={() => toggle("company_ids", company.id)} />
-                    <span className="flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ background: company.color }}>
-                      {company.code.slice(0, 2)}
-                    </span>
+                    <CompanyMark company={company} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{company.name}</span>
                       <span className="block text-xs text-muted">{company.branches.length} branches</span>

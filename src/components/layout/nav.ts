@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardList,
   FolderTree,
+  Globe,
   History,
   LayoutDashboard,
   Package,
@@ -79,6 +80,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Sales orders", href: "/sales/orders", icon: ShoppingCart, keywords: "so sell invoice fulfil" },
       { label: "Customers", href: "/sales/customers", icon: UserRound, keywords: "clients" },
+      { label: "Online store", href: "/sales/online-store", icon: Globe, keywords: "website ecommerce shop web store delivery" },
     ],
   },
   {

@@ -52,7 +52,7 @@ export function Topbar({ onOpenMenu, onOpenPalette }: TopbarProps) {
         <Dropdown
           trigger={({ toggle: toggleMenu }) => (
             <button onClick={toggleMenu} className="rounded-full ring-2 ring-transparent transition hover:ring-brand/30" aria-label="Account menu">
-              <Avatar name={user.name} size="sm" />
+              <Avatar name={user.name} src={user.avatar_url} size="sm" />
             </button>
           )}
         >

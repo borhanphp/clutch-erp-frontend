@@ -52,7 +52,7 @@ export function ForecastPanel({ line, serviceLevel, coverDays }: { line: Product
           <Step
             label="Stock position"
             value={u(line.position)}
-            note={`${u(line.on_hand)} on hand${line.on_order > 0 ? ` + ${u(line.on_order)} on order` : ""}`}
+            note={`${u(line.on_hand)} on hand${line.on_order > 0 ? ` + ${u(line.on_order)} on order` : ""}${line.reserved > 0 ? ` − ${u(line.reserved)} held for confirmed orders` : ""}`}
           />
           <Step
             label={line.needs_order ? "Order now" : "Next order"}

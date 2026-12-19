@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Barcode, DollarSign, Hash, TrendingUp } from "lucide-react";
+import { Barcode, DollarSign, Globe, Hash, TrendingUp } from "lucide-react";
 import { http } from "@/lib/api";
 import { money, percent } from "@/lib/format";
 import { useApiMutation, useScopedQuery } from "@/lib/hooks";
@@ -29,6 +29,11 @@ interface FormState {
   auto_reorder: boolean;
   allow_negative_stock: boolean;
   is_active: boolean;
+  is_online: boolean;
+  is_featured: boolean;
+  slug: string;
+  compare_at_price: string;
+  online_description: string;
 }
 
 function initialState(product?: Product): FormState {
@@ -49,6 +54,11 @@ function initialState(product?: Product): FormState {
     auto_reorder: product?.auto_reorder ?? false,
     allow_negative_stock: product?.allow_negative_stock ?? false,
     is_active: product?.is_active ?? true,
+    is_online: product?.is_online ?? false,
+    is_featured: product?.is_featured ?? false,
+    slug: product?.slug ?? "",
+    compare_at_price: product?.compare_at_price != null ? String(product.compare_at_price) : "",
+    online_description: product?.online_description ?? "",
   };
 }
 
@@ -64,7 +74,7 @@ export function ProductForm({ product }: { product?: Product }) {
   const save = useApiMutation(
     (payload: Record<string, unknown>) => (product ? http.put<Product>(`products/${product.id}`, payload) : http.post<Product>("products", payload)),
     {
-      invalidate: [["products"], ["stock"], ["reorder"]],
+      invalidate: [["products"], ["stock"], ["reorder"], ["online-store"]],
       success: product ? "Product updated" : "Product created",
       onSuccess: (result) => router.push(`/catalog/products/${result.id}`),
     },
@@ -78,6 +88,7 @@ export function ProductForm({ product }: { product?: Product }) {
   const price = Number(form.sell_price) || 0;
   const margin = price > 0 ? ((price - cost) / price) * 100 : null;
   const markup = cost > 0 ? ((price - cost) / cost) * 100 : null;
+  const shopPrice = Math.round(price * (1 + (Number(form.tax_rate) || 0) / 100) * 100) / 100;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -98,6 +109,11 @@ export function ProductForm({ product }: { product?: Product }) {
       auto_reorder: form.auto_reorder,
       allow_negative_stock: form.allow_negative_stock,
       is_active: form.is_active,
+      is_online: form.is_online,
+      is_featured: form.is_featured,
+      slug: form.slug.trim() || null,
+      compare_at_price: form.compare_at_price === "" ? null : Number(form.compare_at_price),
+      online_description: form.online_description || null,
     });
   };
 
@@ -227,6 +243,47 @@ export function ProductForm({ product }: { product?: Product }) {
               }
             />
             {err("auto_reorder") && <p className="text-xs font-medium text-red-500">{err("auto_reorder")}</p>}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader
+            icon={<Globe className="h-[18px] w-[18px]" />}
+            title="Online store"
+            description={price > 0 ? `Shoppers pay ${money(shopPrice)} including tax.` : "How this product appears on your website."}
+          />
+          <CardBody className="space-y-4">
+            <Switch
+              checked={form.is_online}
+              onChange={(v) => set("is_online", v)}
+              label="Show on website"
+              description={form.is_active ? "List this product in your online shop." : "Inactive products are never shown, even if this is on."}
+            />
+            {form.is_online && (
+              <>
+                <Switch checked={form.is_featured} onChange={(v) => set("is_featured", v)} label="Featured" description="Show on the home page and first in listings." />
+                <Field label="Was price" error={err("compare_at_price")} hint="Optional. Shown crossed out next to the price when it is higher.">
+                  {(id) => (
+                    <Input id={id} type="number" inputMode="decimal" min="0" step="0.01" value={form.compare_at_price} onChange={(e) => set("compare_at_price", e.target.value)} invalid={!!err("compare_at_price")} />
+                  )}
+                </Field>
+                <Field label="Web address" error={err("slug")} hint="Leave blank to make one from the product name.">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      value={form.slug}
+                      onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"))}
+                      invalid={!!err("slug")}
+                      leading={<span className="text-xs text-muted">/products/</span>}
+                      className="pl-[5.5rem]! font-mono text-sm"
+                      placeholder="fast-charger-25w"
+                    />
+                  )}
+                </Field>
+                <Field label="Website description" error={err("online_description")} hint="What shoppers read. Leave blank to use the description above.">
+                  {(id) => <Textarea id={id} value={form.online_description} onChange={(e) => set("online_description", e.target.value)} rows={5} />}
+                </Field>
+              </>
+            )}
           </CardBody>
         </Card>
         <Card>
