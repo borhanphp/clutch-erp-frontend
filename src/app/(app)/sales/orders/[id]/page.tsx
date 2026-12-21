@@ -1,12 +1,13 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { Ban, Building2, CheckCircle2, CircleDollarSign, PackageCheck, Pencil, Printer, ShoppingBag, Trash2, TrendingUp, UserRound } from "lucide-react";
+import { Ban, Building2, CheckCircle2, CircleDollarSign, Globe, PackageCheck, Pencil, Printer, ShoppingBag, Trash2, TrendingUp, Truck, UserRound } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, dateTime, money, percent, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, usePrintQueue, useScopedQuery, useTransientState } from "@/lib/hooks";
 import type { SalesOrder } from "@/lib/types";
 import { cn, paymentMethodLabel } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
@@ -55,14 +56,24 @@ export default function SalesOrderPage() {
   const margin = revenueExTax > 0 ? (profit / revenueExTax) * 100 : null;
   const stepIndex = { draft: 0, confirmed: 1, fulfilled: 2, cancelled: 0 }[order.status];
   const units = items.reduce((sum, item) => sum + item.quantity, 0);
+  const online = order.channel === "online";
 
   return (
     <>
       <div className={cn("space-y-6", printing && "print:hidden")}>
         <PageHeader
           title={<span className="font-mono">{order.number}</span>}
-          meta={<StatusBadge status={order.status} />}
-          description={`${order.customer?.name ?? "Walk-in customer"} · ${order.branch?.name ?? ""} · ${money(order.total)}`}
+          meta={
+            <>
+              <StatusBadge status={order.status} />
+              {online && (
+                <Badge tone="blue">
+                  <Globe className="h-3 w-3" /> Web shop
+                </Badge>
+              )}
+            </>
+          }
+          description={`${order.customer?.name ?? order.shipping_name ?? "Walk-in customer"} · ${order.branch?.name ?? ""} · ${money(order.total)}`}
           breadcrumbs={[{ label: "Sales" }, { label: "Sales orders", href: "/sales/orders" }, { label: order.number }]}
           actions={
             <>
@@ -110,8 +121,12 @@ export default function SalesOrderPage() {
               cancelled={order.status === "cancelled"}
               current={stepIndex}
               steps={[
-                { key: "draft", label: "Draft", description: date(order.created_at) },
-                { key: "confirmed", label: "Confirmed", description: order.confirmed_at ? date(order.confirmed_at) : "Availability checked" },
+                { key: "draft", label: online ? "Placed" : "Draft", description: date(order.created_at) },
+                {
+                  key: "confirmed",
+                  label: "Confirmed",
+                  description: order.confirmed_at ? `${date(order.confirmed_at)}${online && !fulfilled ? " · stock held" : ""}` : "Availability checked",
+                },
                 { key: "fulfilled", label: "Fulfilled", description: order.fulfilled_at ? date(order.fulfilled_at) : "Stock deducted on fulfil" },
               ]}
             />
@@ -197,6 +212,7 @@ export default function SalesOrderPage() {
                       { label: "Subtotal", value: money(order.subtotal) },
                       { label: "Discounts", value: order.discount_total > 0 ? `−${money(order.discount_total)}` : money(0), muted: order.discount_total === 0 },
                       { label: "Tax", value: money(order.tax_total) },
+                      ...(online || order.delivery_charge > 0 ? [{ label: "Delivery", value: money(order.delivery_charge), muted: order.delivery_charge === 0 }] : []),
                       { label: "Total", value: money(order.total), strong: true },
                     ]}
                   />
@@ -213,6 +229,28 @@ export default function SalesOrderPage() {
           </div>
 
           <div className="space-y-6">
+            {online && (
+              <InfoCard title="Deliver to" icon={<Truck className="h-[18px] w-[18px]" />}>
+                <p className="pb-1 text-base font-semibold text-ink">{order.shipping_name}</p>
+                <InfoLine label="Phone">
+                  {order.shipping_phone && (
+                    <a href={`tel:${order.shipping_phone}`} className="text-brand hover:underline">
+                      {order.shipping_phone}
+                    </a>
+                  )}
+                </InfoLine>
+                <InfoLine label="Address">{[order.shipping_address, order.shipping_area].filter(Boolean).join(", ")}</InfoLine>
+                <InfoLine label="Zone">{order.delivery_zone === "inside_dhaka" ? "Inside Dhaka" : order.delivery_zone === "outside_dhaka" ? "Outside Dhaka" : null}</InfoLine>
+                <InfoLine label="Email">{order.shipping_email}</InfoLine>
+                <InfoLine label="Payment">
+                  {order.payment_method === "cash_on_delivery" ? "Cash on delivery" : order.payment_method}
+                  {order.payment_method === "cash_on_delivery" && order.status !== "cancelled" && order.total - order.paid_total > 0.005 && (
+                    <span className="block text-xs font-normal text-amber-600 dark:text-amber-400">Collect {money(order.total - order.paid_total)}</span>
+                  )}
+                </InfoLine>
+              </InfoCard>
+            )}
+
             <InfoCard title="Customer" icon={<UserRound className="h-[18px] w-[18px]" />}>
               {order.customer ? (
                 <>
@@ -328,7 +366,9 @@ function ProfitTile({ label, value, accent, footer }: { label: string; value: st
 
 function timeline(order: SalesOrder): TimelineEvent[] {
   const events: TimelineEvent[] = [
-    { key: "created", title: "Draft created", time: dateTime(order.created_at), description: order.creator ? `by ${order.creator.name}` : undefined, tone: "slate" },
+    order.channel === "online"
+      ? { key: "created", title: "Placed on the web shop", time: dateTime(order.created_at), description: order.shipping_name ?? undefined, tone: "brand" }
+      : { key: "created", title: "Draft created", time: dateTime(order.created_at), description: order.creator ? `by ${order.creator.name}` : undefined, tone: "slate" },
   ];
   if (order.confirmed_at) events.push({ key: "confirmed", title: "Confirmed", time: dateTime(order.confirmed_at), tone: "brand" });
   if (order.fulfilled_at) {

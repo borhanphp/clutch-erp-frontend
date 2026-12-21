@@ -306,16 +306,26 @@ export interface SalesOrder {
   customer_id: number | null;
   number: string;
   status: SalesOrderStatus;
-  /** "pos" for sales rung up at the till, "order" for back-office sales orders. */
-  channel: "order" | "pos";
+  /** "pos" for sales rung up at the till, "online" for web shop orders, "order" for back-office sales orders. */
+  channel: "order" | "pos" | "online";
   order_date: string;
   customer_reference: string | null;
   subtotal: number;
   discount_total: number;
   tax_total: number;
+  /** Delivery charged to the customer, included in the total (web shop orders). */
+  delivery_charge: number;
   total: number;
   cost_total: number;
   paid_total: number;
+  /** Web shop orders: where and how the shopper wants it delivered and paid. */
+  delivery_zone: "inside_dhaka" | "outside_dhaka" | null;
+  payment_method: string | null;
+  shipping_name: string | null;
+  shipping_phone: string | null;
+  shipping_email: string | null;
+  shipping_address: string | null;
+  shipping_area: string | null;
   notes: string | null;
   confirmed_at: string | null;
   fulfilled_at: string | null;

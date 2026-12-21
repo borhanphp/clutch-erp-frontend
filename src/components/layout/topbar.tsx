@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, LogOut, Menu, Moon, Search, Sun, UserRound } from "lucide-react";
+import { Bell, LogOut, Menu, Moon, Search, ShoppingBag, Sun, UserRound } from "lucide-react";
 import { http } from "@/lib/api";
 import { useScopedQuery } from "@/lib/hooks";
-import type { Paginated, Product, StockSummary } from "@/lib/types";
+import type { Paginated, Product, SalesOrder, StockSummary } from "@/lib/types";
 import { useTheme } from "@/providers/theme";
 import { useSession } from "@/providers/session-provider";
 import { Avatar, Dropdown, MenuItem } from "@/components/ui/misc";
@@ -46,6 +46,8 @@ export function Topbar({ onOpenMenu, onOpenPalette }: TopbarProps) {
         <button onClick={toggle} className="hidden rounded-lg p-2 text-muted transition hover:bg-surface-3 hover:text-ink sm:block" aria-label="Toggle theme">
           {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
         </button>
+
+        <WebOrdersButton />
 
         <AlertsMenu />
 
@@ -90,6 +92,31 @@ export function Topbar({ onOpenMenu, onOpenPalette }: TopbarProps) {
 }
 
 type StockPage = Paginated<Product> & { summary: StockSummary };
+
+/** Web shop orders waiting to be packed and shipped; hidden when there are none. */
+function WebOrdersButton() {
+  const { data } = useScopedQuery(
+    ["sales-orders", "web-waiting"],
+    () => http.get<Paginated<SalesOrder>>("sales-orders", { channel: "online", status: "confirmed", per_page: 1 }),
+    { staleTime: 30_000, refetchInterval: 60_000 },
+  );
+  const waiting = data?.total ?? 0;
+  if (waiting === 0) return null;
+
+  return (
+    <Link
+      href="/sales/orders?channel=online&status=confirmed"
+      className="relative rounded-lg p-2 text-muted transition hover:bg-surface-3 hover:text-ink"
+      aria-label={`${waiting} web order${waiting === 1 ? "" : "s"} to ship`}
+      title="Web orders to ship"
+    >
+      <ShoppingBag className="h-[18px] w-[18px]" />
+      <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white ring-2 ring-bg">
+        {waiting > 99 ? "99+" : waiting}
+      </span>
+    </Link>
+  );
+}
 
 function AlertsMenu() {
   const { data } = useScopedQuery(["stock", "alerts"], () => http.get<StockPage>("stock", { stock: "low", per_page: 5, sort: "on_hand" }), {

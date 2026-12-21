@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, ShoppingCart } from "lucide-react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Globe, Plus, ShoppingCart } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, money } from "@/lib/format";
 import { useDebounced, useScopedQuery } from "@/lib/hooks";
@@ -17,7 +17,9 @@ import { statusCounts } from "@/components/documents/parts";
 
 type Status = "all" | "draft" | "confirmed" | "fulfilled" | "cancelled";
 
-type Channel = "all" | "pos" | "order";
+type Channel = "all" | "pos" | "order" | "online";
+
+const CHANNELS: Channel[] = ["all", "pos", "order", "online"];
 
 const TABS: { value: Status; label: string }[] = [
   { value: "all", label: "All" },
@@ -28,9 +30,25 @@ const TABS: { value: Status; label: string }[] = [
 ];
 
 export default function SalesOrdersPage() {
+  return (
+    <Suspense>
+      <SalesOrders />
+    </Suspense>
+  );
+}
+
+function SalesOrders() {
   const router = useRouter();
-  const [status, setStatus] = useState<Status>("all");
-  const [channel, setChannel] = useState<Channel>("all");
+  // Links such as the top bar's "new web orders" open the list already filtered.
+  const params = useSearchParams();
+  const [status, setStatus] = useState<Status>(() => {
+    const value = params.get("status") as Status;
+    return TABS.some((tab) => tab.value === value) ? value : "all";
+  });
+  const [channel, setChannel] = useState<Channel>(() => {
+    const value = params.get("channel") as Channel;
+    return CHANNELS.includes(value) ? value : "all";
+  });
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
@@ -56,6 +74,11 @@ export default function SalesOrdersPage() {
           <p className="font-mono text-[13px] font-semibold text-ink">
             {o.number}
             {o.channel === "pos" && <Badge tone="violet" className="ml-2 font-sans">Till</Badge>}
+            {o.channel === "online" && (
+              <Badge tone="blue" className="ml-2 font-sans">
+                <Globe className="h-3 w-3" /> Web
+              </Badge>
+            )}
           </p>
           {o.customer_reference && <p className="text-[11px] text-muted">Ref {o.customer_reference}</p>}
         </div>
@@ -70,6 +93,8 @@ export default function SalesOrdersPage() {
             <Avatar name={o.customer.name} size="sm" />
             <span className="font-medium text-ink">{o.customer.name}</span>
           </div>
+        ) : o.shipping_name ? (
+          <span className="font-medium text-ink">{o.shipping_name}</span>
         ) : (
           <span className="text-muted italic">Walk-in customer</span>
         ),
@@ -121,11 +146,12 @@ export default function SalesOrdersPage() {
               setPage(1);
             }}
             aria-label="Where the sale was made"
-            className="w-full lg:w-44"
+            className="w-full lg:w-52"
           >
             <option value="all">All sales</option>
             <option value="pos">Till (POS) sales</option>
             <option value="order">Sales orders</option>
+            <option value="online">Online (web shop) orders</option>
           </Select>
           <SearchInput
             value={search}
@@ -133,7 +159,7 @@ export default function SalesOrdersPage() {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="Search number, customer or reference…"
+            placeholder="Search number, customer, phone or reference…"
             className="w-full lg:w-80"
           />
         </FilterBar>
