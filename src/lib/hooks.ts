@@ -8,7 +8,7 @@ import {
   type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/providers/session-provider";
@@ -99,5 +99,73 @@ export function usePermissions() {
     manageOrganization: user.permissions.manage_organization,
     manageCompanies: user.permissions.manage_companies,
     manageInventory: user.permissions.manage_inventory,
+  };
+}
+
+/**
+ * Listen for a handheld barcode scanner. Scanners "type" the code very fast and press Enter,
+ * so a burst of keys a few milliseconds apart that ends in Enter is a scan; people typing
+ * are far slower. Keys typed into a form field are left to that field.
+ */
+export function useBarcodeScanner(onScan: (code: string) => void, { enabled = true, minLength = 3 }: { enabled?: boolean; minLength?: number } = {}) {
+  const latest = useRef(onScan);
+  useLayoutEffect(() => {
+    latest.current = onScan;
+  });
+
+  useEffect(() => {
+    if (!enabled) return;
+    let buffer = "";
+    let lastKeyAt = 0;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const now = performance.now();
+      if (now - lastKeyAt > 60) buffer = "";
+      lastKeyAt = now;
+
+      if (event.key === "Enter") {
+        if (buffer.length >= minLength) {
+          event.preventDefault();
+          latest.current(buffer);
+        }
+        buffer = "";
+      } else if (event.key.length === 1) {
+        buffer += event.key;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [enabled, minLength]);
+}
+
+/**
+ * Print one or more layouts, one print dialog after another. Each request prints once:
+ * with cacheComponents a page is kept (state and all) when you navigate away and its effects
+ * run again when you come back, which must not reprint anything.
+ *
+ * `printing` is the layout to render in the print area; `active` is true only while its
+ * print dialog is due, for page-size rules that must not leak into other prints.
+ */
+export function usePrintQueue<T>(ready: boolean, initial: T[] = []) {
+  const [queue, setQueue] = useState<{ items: T[]; printed: boolean } | null>(() => (initial.length ? { items: initial, printed: false } : null));
+
+  useEffect(() => {
+    if (!queue || queue.printed || !ready) return;
+    const timer = setTimeout(() => {
+      window.print();
+      setQueue(queue.items.length > 1 ? { items: queue.items.slice(1), printed: false } : { ...queue, printed: true });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [queue, ready]);
+
+  return {
+    printing: queue?.items[0] ?? null,
+    active: queue !== null && !queue.printed,
+    print: (...items: T[]) => setQueue(items.length ? { items, printed: false } : null),
   };
 }

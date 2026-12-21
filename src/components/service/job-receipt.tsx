@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { addDays, parseISO } from "date-fns";
 import { date, dateTime, money, qty } from "@/lib/format";
 import type { ServiceJob } from "@/lib/types";
-import { ACCESSORIES, cn } from "@/lib/utils";
+import { ACCESSORIES, cn, paymentMethodLabel } from "@/lib/utils";
+import { Barcode } from "@/components/ui/barcode";
 
 export type ReceiptCopy = "receiving" | "delivery";
 
@@ -40,9 +41,13 @@ export function JobReceipt({ job, copy }: { job: ServiceJob; copy: ReceiptCopy }
         </div>
       </header>
 
-      <h1 className="my-3 rounded-md bg-indigo-800 py-1.5 text-center text-base font-bold tracking-[0.12em] text-white uppercase">
-        {copy === "receiving" ? "Mobile servicing receiving copy" : "Service delivery receipt"}
-      </h1>
+      <div className="my-3 flex items-center gap-4">
+        <h1 className="flex-1 rounded-md bg-indigo-800 py-1.5 text-center text-base font-bold tracking-[0.12em] text-white uppercase">
+          {copy === "receiving" ? "Mobile servicing receiving copy" : "Service delivery receipt"}
+        </h1>
+        {/* Scanned at pickup to open the job and deliver it. */}
+        <Barcode value={job.number} height="10mm" className="w-52 shrink-0" />
+      </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         <Row label="Job receipt no.">
@@ -183,7 +188,7 @@ function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string |
           {job.discount > 0 && <BillLine label="Discount" value={`−${money(job.discount)}`} />}
           <BillLine label="Total" value={money(job.total)} strong />
           {job.advance_paid > 0 && <BillLine label="Advance paid" value={`−${money(job.advance_paid)}`} />}
-          <BillLine label="Paid now" value={`−${money(job.paid_on_delivery)}`} />
+          <BillLine label={job.payments?.length ? `Paid now (${job.payments.map((payment) => paymentMethodLabel(payment.method)).join(" + ")})` : "Paid now"} value={`−${money(job.paid_on_delivery)}`} />
           <BillLine label="Balance due" value={money(job.balance_due)} strong />
         </dl>
       </div>

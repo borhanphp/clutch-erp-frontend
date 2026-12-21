@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { History, Info, PackagePlus, Printer, Save, Smartphone, Trash2, UserRound, Wrench } from "lucide-react";
+import { History, Info, PackagePlus, Printer, Save, Smartphone, Tag, Trash2, UserRound, Wrench } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, money, qty, today } from "@/lib/format";
 import { useApiMutation, useDebounced, useScopedQuery } from "@/lib/hooks";
@@ -77,6 +77,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
   const [accessories, setAccessories] = useState<string[]>(job?.accessories ?? ["phone"]);
   const [parts, setParts] = useState<PartLine[]>(() => partsFrom(job));
   const [printAfterSave, setPrintAfterSave] = useState(!editing);
+  const [tagAfterSave, setTagAfterSave] = useState(!editing);
 
   const set = (field: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -94,7 +95,10 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
     {
       invalidate: [["service-jobs"], ["customers"], ["dashboard"]],
       success: (result) => (job ? `${result.number} updated` : `${result.number} received`),
-      onSuccess: (result) => router.push(`/service/jobs/view?id=${result.id}${printAfterSave ? "&print=receiving" : ""}`),
+      onSuccess: (result) => {
+        const layouts = [printAfterSave && "receiving", tagAfterSave && "tag"].filter(Boolean);
+        router.push(`/service/jobs/view?id=${result.id}${layouts.length ? `&print=${layouts.join(",")}` : ""}`);
+      },
     },
   );
   const err = (field: string) => save.error?.field(field);
@@ -400,6 +404,10 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                 <label className="flex items-center gap-2 text-sm text-ink-2">
                   <Checkbox checked={printAfterSave} onChange={(e) => setPrintAfterSave(e.target.checked)} />
                   <Printer className="h-4 w-4 text-muted" /> Print receiving copy after saving
+                </label>
+                <label className="flex items-center gap-2 text-sm text-ink-2">
+                  <Checkbox checked={tagAfterSave} onChange={(e) => setTagAfterSave(e.target.checked)} />
+                  <Tag className="h-4 w-4 text-muted" /> Print device tag (80 mm) after saving
                 </label>
                 <Button type="submit" className="w-full" size="lg" loading={save.isPending} icon={<Save className="h-4 w-4" />}>
                   {editing ? "Save changes" : "Receive device"}

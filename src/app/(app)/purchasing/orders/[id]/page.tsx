@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Ban, Building2, ClipboardCheck, PackageCheck, Pencil, Printer, Send, Trash2, Truck } from "lucide-react";
+import { Ban, Building2, ClipboardCheck, PackageCheck, Pencil, Printer, Send, Tag, Trash2, Truck } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, dateTime, money, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, useScopedQuery, useTransientState } from "@/lib/hooks";
@@ -79,6 +79,11 @@ export default function PurchaseOrderPage() {
             <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
               Print
             </Button>
+            {received > 0 && (
+              <ButtonLink href={`/catalog/labels?items=${labelItems(items)}`} variant="ghost" icon={<Tag className="h-4 w-4" />}>
+                Labels for received
+              </ButtonLink>
+            )}
             {order.status === "draft" && (
               <>
                 <Button variant="ghost" className="text-red-600 hover:bg-red-500/10" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirm("delete")}>
@@ -397,4 +402,11 @@ function ReceiveModal({ order, items, onClose }: { order: PurchaseOrder; items: 
       </div>
     </Modal>
   );
+}
+
+/** One label per unit received, per product: "id:count,…" for the label page. */
+function labelItems(items: PurchaseOrderItem[]): string {
+  const counts = new Map<number, number>();
+  for (const item of items) counts.set(item.product_id, (counts.get(item.product_id) ?? 0) + Math.ceil(item.received_quantity));
+  return [...counts].filter(([, count]) => count > 0).map(([id, count]) => `${id}:${count}`).join(",");
 }

@@ -2,22 +2,37 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ban, Building2, CircleDollarSign, Hammer, PackageCheck, Pencil, Printer, ReceiptText, Smartphone, Trash2, UserRound, Wrench } from "lucide-react";
+import { Ban, Building2, CircleDollarSign, Hammer, PackageCheck, Pencil, Printer, ReceiptText, Smartphone, Tag, Trash2, UserRound, Wrench } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, dateTime, money, qty } from "@/lib/format";
-import { useApiMutation, usePermissions, useScopedQuery, useTransientState } from "@/lib/hooks";
-import type { ServiceJob } from "@/lib/types";
-import { ACCESSORIES } from "@/lib/utils";
+import { useApiMutation, usePermissions, usePrintQueue, useScopedQuery, useTransientState } from "@/lib/hooks";
+import type { PaymentMethod, ServiceJob } from "@/lib/types";
+import { ACCESSORIES, PAYMENT_METHODS, paymentMethodLabel } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge, ServiceStatusBadge } from "@/components/ui/badge";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Select } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/misc";
 import { ConfirmDialog, Modal } from "@/components/ui/overlay";
 import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timeline, TotalsList, n, type TimelineEvent } from "@/components/documents/parts";
 import { JobReceipt, type ReceiptCopy } from "@/components/service/job-receipt";
+import { DeviceTag } from "@/components/service/device-tag";
+import { useServiceJobScanner } from "@/components/service/job-scanner";
+import { RollPrintArea } from "@/components/documents/print-area";
 
 type Confirm = "delete" | "cancel" | "start" | "complete" | "deliver" | null;
+
+/** The A4 receiving copy or delivery receipt, or the device tag on the 80 mm roll. */
+type PrintLayout = ReceiptCopy | "tag";
+
+const PRINT_LAYOUTS: string[] = ["receiving", "delivery", "tag"];
+
+interface DeliverBody {
+  payment: number;
+  discount: number;
+  method: PaymentMethod;
+  reference: string | null;
+}
 
 const INVALIDATE = [["service-jobs"], ["stock"], ["dashboard"], ["movements"], ["products"], ["customers"]];
 
@@ -37,27 +52,38 @@ function ServiceJobView() {
   const router = useRouter();
   const permissions = usePermissions();
   const [confirm, setConfirm] = useTransientState<Confirm>(null);
-  // Arriving from the intake form with ?print=receiving prints the slip straight away.
-  const [printRequest, setPrintRequest] = useState<{ copy: ReceiptCopy; at: number } | null>(() => {
-    const requested = searchParams.get("print");
-    return requested === "receiving" || requested === "delivery" ? { copy: requested, at: Date.now() } : null;
-  });
+  useServiceJobScanner();
 
   const { data: job, error, isLoading } = useScopedQuery(["service-jobs", "detail", id], () => http.get<ServiceJob>(`service-jobs/${id}`), {
     placeholderData: undefined,
   });
+  const jobLoaded = job !== undefined && String(job.id) === id;
+  const { printing, active: printActive, print } = usePrintQueue<PrintLayout>(jobLoaded);
 
-  const print = (copy: ReceiptCopy) => setPrintRequest({ copy, at: Date.now() });
+  // Arriving with ?print=receiving,tag (from the intake form) prints those straight away. This
+  // page is one instance reused for every job (and kept while you are elsewhere), so the request
+  // is read whenever the URL carries a new one, not only when the page is first created.
+  const printParam = searchParams.get("print");
+  const printKey = printParam ? `${id}:${printParam}` : null;
+  const [handledPrintKey, setHandledPrintKey] = useState<string | null>(null);
+  if (printKey !== handledPrintKey) {
+    setHandledPrintKey(printKey);
+    const layouts = (printParam ?? "").split(",").filter((layout): layout is PrintLayout => PRINT_LAYOUTS.includes(layout));
+    if (layouts.length) print(...layouts);
+  }
 
-  const jobLoaded = job !== undefined;
+  // Scanning a slip of a job that is ready arrives with ?action=deliver: the payment dialog opens.
+  const wantsDeliver = searchParams.get("action") === "deliver";
+  const deliverOpen = confirm === "deliver" || (wantsDeliver && job?.status === "ready");
 
-  // Print once the job and the chosen copy have rendered.
   useEffect(() => {
-    if (!printRequest || !jobLoaded) return;
-    if (window.location.search.includes("print=")) router.replace(`/service/jobs/view?id=${id}`);
-    const timer = setTimeout(() => window.print(), 100);
-    return () => clearTimeout(timer);
-  }, [printRequest, jobLoaded, id, router]);
+    if (jobLoaded && printParam) router.replace(`/service/jobs/view?id=${id}${wantsDeliver ? "&action=deliver" : ""}`);
+  }, [jobLoaded, printParam, wantsDeliver, id, router]);
+
+  const closeDeliver = () => {
+    setConfirm(null);
+    if (wantsDeliver) router.replace(`/service/jobs/view?id=${id}`);
+  };
 
   const action = useApiMutation((path: "start" | "complete" | "cancel") => http.post<ServiceJob>(`service-jobs/${id}/${path}`), {
     invalidate: INVALIDATE,
@@ -66,11 +92,11 @@ function ServiceJobView() {
     onSuccess: () => setConfirm(null),
   });
 
-  const deliver = useApiMutation((body: { payment: number; discount: number }) => http.post<ServiceJob>(`service-jobs/${id}/deliver`, body), {
+  const deliver = useApiMutation((body: DeliverBody) => http.post<ServiceJob>(`service-jobs/${id}/deliver`, body), {
     invalidate: INVALIDATE,
     success: (result) => `${result.number} delivered`,
     onSuccess: () => {
-      setConfirm(null);
+      closeDeliver();
       print("delivery");
     },
   });
@@ -105,6 +131,9 @@ function ServiceJobView() {
             <>
               <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => print("receiving")}>
                 Receiving copy
+              </Button>
+              <Button variant="ghost" icon={<Tag className="h-4 w-4" />} onClick={() => print("tag")}>
+                Device tag
               </Button>
               {job.status === "delivered" && (
                 <Button variant="secondary" icon={<ReceiptText className="h-4 w-4" />} onClick={() => print("delivery")}>
@@ -284,7 +313,12 @@ function ServiceJobView() {
               <InfoLine label="Estimated cost">{job.estimated_cost !== null ? money(job.estimated_cost) : null}</InfoLine>
               <InfoLine label="Bill total">{money(job.total)}</InfoLine>
               <InfoLine label="Advance paid">{money(job.advance_paid)}</InfoLine>
-              {job.status === "delivered" && <InfoLine label="Paid on delivery">{money(job.paid_on_delivery)}</InfoLine>}
+              {job.status === "delivered" && (
+                <InfoLine label="Paid on delivery">
+                  {money(job.paid_on_delivery)}
+                  {job.payments?.length ? <span className="block text-xs font-normal text-muted">{job.payments.map((payment) => [paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")).join(", ")}</span> : null}
+                </InfoLine>
+              )}
               <InfoLine label="Balance due">
                 <span className={job.balance_due > 0 ? "text-amber-600 dark:text-amber-400" : undefined}>{money(job.balance_due)}</span>
               </InfoLine>
@@ -313,13 +347,26 @@ function ServiceJobView() {
         </div>
       </div>
 
-      {printRequest && (
+      {(printing === "receiving" || printing === "delivery") && (
         <div className="hidden print:block">
-          <JobReceipt job={job} copy={printRequest.copy} />
+          <JobReceipt job={job} copy={printing} />
         </div>
       )}
+      {printing === "tag" && (
+        <RollPrintArea active={printActive}>
+          <DeviceTag job={job} />
+        </RollPrintArea>
+      )}
 
-      <DeliverDialog job={job} open={confirm === "deliver"} onClose={() => setConfirm(null)} loading={deliver.isPending} error={deliver.error?.message} onConfirm={(body) => deliver.mutate(body)} />
+      <DeliverDialog
+        key={deliverOpen ? `deliver-${job.id}` : "closed"}
+        job={job}
+        open={deliverOpen}
+        onClose={closeDeliver}
+        loading={deliver.isPending}
+        error={deliver.error?.message}
+        onConfirm={(body) => deliver.mutate(body)}
+      />
       <ConfirmDialog
         open={confirm === "delete"}
         onClose={() => setConfirm(null)}
@@ -383,7 +430,7 @@ function DeliverDialog({
   job: ServiceJob;
   open: boolean;
   onClose: () => void;
-  onConfirm: (body: { payment: number; discount: number }) => void;
+  onConfirm: (body: DeliverBody) => void;
   loading: boolean;
   error?: string;
 }) {
@@ -392,8 +439,11 @@ function DeliverDialog({
   const total = subtotal - Math.min(n(discount), subtotal);
   const owed = Math.max(0, total - job.advance_paid);
   const [payment, setPayment] = useState<string | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reference, setReference] = useState("");
   const paying = payment ?? String(owed);
   const remaining = owed - n(paying);
+  const methodHint = PAYMENT_METHODS.find((option) => option.value === method)?.hint;
 
   return (
     <Modal
@@ -407,7 +457,7 @@ function DeliverDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="success" loading={loading} icon={<ReceiptText className="h-4 w-4" />} onClick={() => onConfirm({ payment: n(paying), discount: n(discount) })}>
+          <Button variant="success" loading={loading} icon={<ReceiptText className="h-4 w-4" />} onClick={() => onConfirm({ payment: n(paying), discount: n(discount), method, reference: reference.trim() || null })}>
             Deliver & print receipt
           </Button>
         </>
@@ -428,6 +478,26 @@ function DeliverDialog({
             {(id) => <Input id={id} type="number" min={0} step="any" value={paying} onChange={(e) => setPayment(e.target.value)} />}
           </Field>
         </div>
+        {n(paying) > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Paid by">
+              {(id) => (
+                <Select id={id} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                  {PAYMENT_METHODS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {method !== "cash" && (
+              <Field label="Reference" hint={methodHint}>
+                {(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />}
+              </Field>
+            )}
+          </div>
+        )}
         <ErrorBanner message={error} />
       </div>
     </Modal>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Package, Plus } from "lucide-react";
+import { Package, Plus, Printer } from "lucide-react";
 import { http } from "@/lib/api";
 import { money, percent, qty } from "@/lib/format";
 import { useDebounced, usePermissions, useScopedQuery } from "@/lib/hooks";
@@ -83,11 +83,16 @@ export default function ProductsPage() {
         title="Products"
         description="The company catalog. Stock figures follow the selected branch scope."
         actions={
-          permissions.manageInventory && (
-            <ButtonLink href="/catalog/products/new" icon={<Plus className="h-4 w-4" />}>
-              Add product
+          <>
+            <ButtonLink href="/catalog/labels" variant="secondary" icon={<Printer className="h-4 w-4" />}>
+              Print labels
             </ButtonLink>
-          )
+            {permissions.manageInventory && (
+              <ButtonLink href="/catalog/products/new" icon={<Plus className="h-4 w-4" />}>
+                Add product
+              </ButtonLink>
+            )}
+          </>
         }
       />
       <Card>

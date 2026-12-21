@@ -276,6 +276,16 @@ export interface PurchaseOrder {
 
 export type SalesOrderStatus = "draft" | "confirmed" | "fulfilled" | "cancelled";
 
+export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer" | "cheque" | "other";
+
+export interface Payment {
+  id: number;
+  method: PaymentMethod;
+  amount: number;
+  reference: string | null;
+  paid_at: string;
+}
+
 export interface SalesOrderItem {
   id: number;
   sales_order_id: number;
@@ -296,6 +306,8 @@ export interface SalesOrder {
   customer_id: number | null;
   number: string;
   status: SalesOrderStatus;
+  /** "pos" for sales rung up at the till, "order" for back-office sales orders. */
+  channel: "order" | "pos";
   order_date: string;
   customer_reference: string | null;
   subtotal: number;
@@ -303,6 +315,7 @@ export interface SalesOrder {
   tax_total: number;
   total: number;
   cost_total: number;
+  paid_total: number;
   notes: string | null;
   confirmed_at: string | null;
   fulfilled_at: string | null;
@@ -311,7 +324,9 @@ export interface SalesOrder {
   items?: SalesOrderItem[];
   customer?: (Partial<Partner> & { id: number; name: string }) | null;
   branch?: Partial<Branch> & BranchRef;
+  company?: Pick<Company, "id" | "name" | "legal_name" | "phone" | "email" | "address" | "tax_number" | "logo_url">;
   creator?: UserRef | null;
+  payments?: Payment[];
 }
 
 export type ServiceJobStatus = "received" | "in_progress" | "ready" | "delivered" | "cancelled";
@@ -370,6 +385,7 @@ export interface ServiceJob {
   branch?: Partial<Branch> & BranchRef;
   company?: Pick<Company, "id" | "name" | "legal_name" | "phone" | "email" | "address" | "logo_url">;
   creator?: UserRef | null;
+  payments?: Payment[];
 }
 
 export interface ServiceJobSummary {

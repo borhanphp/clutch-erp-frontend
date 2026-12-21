@@ -1,4 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
+import type { PaymentMethod } from "@/lib/types";
 
 export function cn(...inputs: ClassValue[]): string {
   return clsx(inputs);
@@ -49,6 +50,19 @@ export const ACCESSORIES: { value: string; label: string }[] = [
   { value: "box", label: "Box" },
   { value: "other", label: "Other" },
 ];
+
+export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint?: string }[] = [
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card", hint: "Last 4 digits or slip no." },
+  { value: "mobile_banking", label: "Mobile banking", hint: "bKash / Nagad / Rocket transaction ID" },
+  { value: "bank_transfer", label: "Bank transfer", hint: "Transfer reference" },
+  { value: "cheque", label: "Cheque", hint: "Cheque no." },
+  { value: "other", label: "Other", hint: "Note" },
+];
+
+export function paymentMethodLabel(method: string): string {
+  return PAYMENT_METHODS.find((option) => option.value === method)?.label ?? method;
+}
 
 export const ADJUSTMENT_REASONS: { value: string; label: string }[] = [
   { value: "count", label: "Stock count" },

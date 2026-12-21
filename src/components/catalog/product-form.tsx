@@ -84,6 +84,17 @@ export function ProductForm({ product }: { product?: Product }) {
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
 
+  // An unused in-store EAN-13 (starting with 2) for products that came without a barcode.
+  const [generating, setGenerating] = useState(false);
+  const generateBarcode = async () => {
+    setGenerating(true);
+    try {
+      set("barcode", (await http.get<{ barcode: string }>("products/next-barcode")).barcode);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const cost = Number(form.cost_price) || 0;
   const price = Number(form.sell_price) || 0;
   const margin = price > 0 ? ((price - cost) / price) * 100 : null;
@@ -132,8 +143,25 @@ export function ProductForm({ product }: { product?: Product }) {
                   <Input id={id} value={form.sku} onChange={(e) => set("sku", e.target.value.toUpperCase())} invalid={!!err("sku")} leading={<Hash className="h-4 w-4" />} className="font-mono" />
                 )}
               </Field>
-              <Field label="Barcode" error={err("barcode")}>
-                {(id) => <Input id={id} value={form.barcode} onChange={(e) => set("barcode", e.target.value)} leading={<Barcode className="h-4 w-4" />} className="font-mono" />}
+              <Field label="Barcode" error={err("barcode")} hint={form.barcode ? "Scan the pack or type the number" : "Scan the pack's barcode, or generate an in-store one"}>
+                {(id) => (
+                  <div className="flex gap-2">
+                    <Input
+                      id={id}
+                      value={form.barcode}
+                      onChange={(e) => set("barcode", e.target.value.trim())}
+                      onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                      invalid={!!err("barcode")}
+                      leading={<Barcode className="h-4 w-4" />}
+                      className="font-mono"
+                    />
+                    {!form.barcode && (
+                      <Button variant="secondary" loading={generating} onClick={generateBarcode}>
+                        Generate
+                      </Button>
+                    )}
+                  </div>
+                )}
               </Field>
               <Field label="Category" error={err("category_id")}>
                 {(id) => (

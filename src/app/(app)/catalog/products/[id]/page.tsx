@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { addDays, format, subDays } from "date-fns";
-import { Barcode, Boxes, Pencil, Store, Tag, Target, Trash2, Wallet, Warehouse } from "lucide-react";
+import { Barcode, Boxes, Pencil, Printer, Store, Tag, Target, Trash2, Wallet, Warehouse } from "lucide-react";
 import { http } from "@/lib/api";
 import { ago, money, num, percent, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, useScopedQuery, useTransientState } from "@/lib/hooks";
@@ -93,16 +93,21 @@ export default function ProductDetailPage() {
         }
         breadcrumbs={[{ label: "Products", href: "/catalog/products" }, { label: product.sku }]}
         actions={
-          permissions.manageInventory && (
-            <>
-              <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirming(true)}>
-                Delete
-              </Button>
-              <ButtonLink href={`/catalog/products/${product.id}/edit`} variant="secondary" icon={<Pencil className="h-4 w-4" />}>
-                Edit product
-              </ButtonLink>
-            </>
-          )
+          <>
+            <ButtonLink href={`/catalog/labels?items=${product.id}:1`} variant="ghost" icon={<Printer className="h-4 w-4" />}>
+              Print labels
+            </ButtonLink>
+            {permissions.manageInventory && (
+              <>
+                <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirming(true)}>
+                  Delete
+                </Button>
+                <ButtonLink href={`/catalog/products/${product.id}/edit`} variant="secondary" icon={<Pencil className="h-4 w-4" />}>
+                  Edit product
+                </ButtonLink>
+              </>
+            )}
+          </>
         }
       />
 

@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Package, Plus, Search } from "lucide-react";
 import { http } from "@/lib/api";
 import { qty, money } from "@/lib/format";
 import { useDebounced, useScopedQuery } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export interface LookupProduct {
   id: number;
   sku: string;
+  barcode?: string | null;
   name: string;
   cost_price: number;
   sell_price: number;
@@ -29,10 +31,24 @@ interface ProductPickerProps {
   priceField?: "cost_price" | "sell_price";
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  /** Offered each scanned or typed code first; return true when it was something else (e.g. a job slip) and has been dealt with. */
+  onCode?: (code: string) => boolean;
 }
 
 /** Searchable product combobox used when adding lines to documents. */
-export function ProductPicker({ onSelect, branchId, excludeIds = [], priceField = "sell_price", placeholder = "Search products by name, SKU or barcode…", disabled }: ProductPickerProps) {
+export function ProductPicker({
+  onSelect,
+  branchId,
+  excludeIds = [],
+  priceField = "sell_price",
+  placeholder = "Search products by name, SKU or barcode…",
+  disabled,
+  autoFocus,
+  inputRef,
+  onCode,
+}: ProductPickerProps) {
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -56,20 +72,48 @@ export function ProductPicker({ onSelect, branchId, excludeIds = [], priceField 
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
+  const pick = (product: LookupProduct) => {
+    onSelect(product);
+    setActive(0);
+    // Close the list so the lines just added stay in view; typing opens it again.
+    setOpen(false);
+  };
+
   const choose = (product: LookupProduct | undefined) => {
     if (!product) return;
-    onSelect(product);
+    pick(product);
     setTerm("");
-    setActive(0);
+  };
+
+  // A scanner types the whole code and presses Enter before the search has run, so Enter on
+  // fresh text looks the code up exactly (barcode, then SKU) instead of taking a search hit.
+  // The box is cleared straight away so the next scan can start while this one is looked up.
+  const chooseOrScan = async () => {
+    const code = term.trim();
+    if (!code) return;
+    if (search === term && results[active]) {
+      choose(results[active]);
+      return;
+    }
+    setTerm("");
+    if (onCode?.(code)) return;
+    try {
+      pick(await http.get<LookupProduct>("products/scan", { code, branch_id: branchId ?? undefined }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `No product matches ${code}.`);
+    }
   };
 
   return (
     <div ref={ref} className="relative">
       <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
+        ref={inputRef}
         value={term}
         disabled={disabled}
-        onFocus={() => setOpen(true)}
+        autoFocus={autoFocus}
+        autoComplete="off"
+        onClick={() => setOpen(true)}
         onChange={(e) => {
           setTerm(e.target.value);
           setOpen(true);
@@ -77,6 +121,7 @@ export function ProductPicker({ onSelect, branchId, excludeIds = [], priceField 
         }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
+            setOpen(true);
             e.preventDefault();
             setActive((i) => Math.min(results.length - 1, i + 1));
           } else if (e.key === "ArrowUp") {
@@ -84,7 +129,7 @@ export function ProductPicker({ onSelect, branchId, excludeIds = [], priceField 
             setActive((i) => Math.max(0, i - 1));
           } else if (e.key === "Enter") {
             e.preventDefault();
-            choose(results[active]);
+            void chooseOrScan();
           } else if (e.key === "Escape") {
             setOpen(false);
           }

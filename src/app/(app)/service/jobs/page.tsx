@@ -13,6 +13,8 @@ import { ServiceStatusBadge } from "@/components/ui/badge";
 import { EmptyState, FilterBar, PageHeader, SearchInput, StatCard, Tabs } from "@/components/ui/misc";
 import { DataTable, Pagination, type Column } from "@/components/ui/table";
 import { statusCounts } from "@/components/documents/parts";
+import { ScanField } from "@/components/ui/scan-field";
+import { useOpenScannedJob, useServiceJobScanner } from "@/components/service/job-scanner";
 
 type Status = "all" | "received" | "in_progress" | "ready" | "delivered" | "cancelled";
 
@@ -31,6 +33,8 @@ export default function ServiceJobsPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
+  useServiceJobScanner();
+  const openScannedJob = useOpenScannedJob();
 
   const { data, isLoading, isFetching } = useScopedQuery(["service-jobs", "list", status, debounced, page], () =>
     http.get<Paginated<ServiceJob> & { counts: unknown; summary: ServiceJobSummary }>("service-jobs", {
@@ -116,9 +120,12 @@ export default function ServiceJobsPage() {
         description="Receive devices for repair, track them on the bench, and hand them back with a receipt."
         breadcrumbs={[{ label: "Service" }, { label: "Service jobs" }]}
         actions={
-          <ButtonLink href="/service/jobs/new" icon={<Plus className="h-4 w-4" />}>
-            Receive device
-          </ButtonLink>
+          <>
+            <ScanField onScan={openScannedJob} placeholder="Scan slip / tag to deliver…" className="w-full sm:w-64" />
+            <ButtonLink href="/service/jobs/new" icon={<Plus className="h-4 w-4" />}>
+              Receive device
+            </ButtonLink>
+          </>
         }
       />
 

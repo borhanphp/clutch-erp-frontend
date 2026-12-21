@@ -9,12 +9,15 @@ import { useDebounced, useScopedQuery } from "@/lib/hooks";
 import type { Paginated, SalesOrder } from "@/lib/types";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/form";
 import { Avatar, EmptyState, FilterBar, PageHeader, SearchInput, Tabs } from "@/components/ui/misc";
 import { DataTable, Pagination, type Column } from "@/components/ui/table";
 import { statusCounts } from "@/components/documents/parts";
 
 type Status = "all" | "draft" | "confirmed" | "fulfilled" | "cancelled";
+
+type Channel = "all" | "pos" | "order";
 
 const TABS: { value: Status; label: string }[] = [
   { value: "all", label: "All" },
@@ -27,13 +30,15 @@ const TABS: { value: Status; label: string }[] = [
 export default function SalesOrdersPage() {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("all");
+  const [channel, setChannel] = useState<Channel>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
 
-  const { data, isLoading, isFetching } = useScopedQuery(["sales-orders", "list", status, debounced, page], () =>
+  const { data, isLoading, isFetching } = useScopedQuery(["sales-orders", "list", status, channel, debounced, page], () =>
     http.get<Paginated<SalesOrder> & { counts: unknown }>("sales-orders", {
       status: status === "all" ? undefined : status,
+      channel: channel === "all" ? undefined : channel,
       search: debounced,
       page,
     }),
@@ -48,7 +53,10 @@ export default function SalesOrdersPage() {
       header: "Order",
       cell: (o) => (
         <div>
-          <p className="font-mono text-[13px] font-semibold text-ink">{o.number}</p>
+          <p className="font-mono text-[13px] font-semibold text-ink">
+            {o.number}
+            {o.channel === "pos" && <Badge tone="violet" className="ml-2 font-sans">Till</Badge>}
+          </p>
           {o.customer_reference && <p className="text-[11px] text-muted">Ref {o.customer_reference}</p>}
         </div>
       ),
@@ -106,6 +114,19 @@ export default function SalesOrdersPage() {
             tabs={TABS.map((tab) => ({ ...tab, count: tab.value === "all" ? total : (counts[tab.value] ?? 0) }))}
           />
           <div className="flex-1" />
+          <Select
+            value={channel}
+            onChange={(e) => {
+              setChannel(e.target.value as Channel);
+              setPage(1);
+            }}
+            aria-label="Where the sale was made"
+            className="w-full lg:w-44"
+          >
+            <option value="all">All sales</option>
+            <option value="pos">Till (POS) sales</option>
+            <option value="order">Sales orders</option>
+          </Select>
           <SearchInput
             value={search}
             onChange={(value) => {

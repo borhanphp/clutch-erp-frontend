@@ -12,6 +12,7 @@ import {
   Package,
   PackageSearch,
   Ruler,
+  ScanBarcode,
   ShoppingCart,
   SlidersHorizontal,
   Store,
@@ -78,6 +79,7 @@ export const NAV: NavSection[] = [
   {
     title: "Sales",
     items: [
+      { label: "Point of sale", href: "/sales/pos", icon: ScanBarcode, keywords: "pos till checkout cash counter sell barcode scan receipt" },
       { label: "Sales orders", href: "/sales/orders", icon: ShoppingCart, keywords: "so sell invoice fulfil" },
       { label: "Customers", href: "/sales/customers", icon: UserRound, keywords: "clients" },
       { label: "Online store", href: "/sales/online-store", icon: Globe, keywords: "website ecommerce shop web store delivery" },
