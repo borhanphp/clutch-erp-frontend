@@ -18,6 +18,8 @@ import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timel
 import { JobReceipt, type ReceiptCopy } from "@/components/service/job-receipt";
 import { DeviceTag } from "@/components/service/device-tag";
 import { useServiceJobScanner } from "@/components/service/job-scanner";
+import { useProductScan } from "@/components/catalog/product-scan";
+import { ScanField } from "@/components/ui/scan-field";
 import { LabelPrintArea } from "@/components/documents/print-area";
 
 type Confirm = "delete" | "cancel" | "start" | "complete" | "deliver" | null;
@@ -52,11 +54,16 @@ function ServiceJobView() {
   const router = useRouter();
   const permissions = usePermissions();
   const [confirm, setConfirm] = useTransientState<Confirm>(null);
-  useServiceJobScanner();
-
-  const { data: job, error, isLoading } = useScopedQuery(["service-jobs", "detail", id], () => http.get<ServiceJob>(`service-jobs/${id}`), {
+  const {
+    data: job,
+    error,
+    isLoading,
+  } = useScopedQuery(["service-jobs", "detail", id], () => http.get<ServiceJob>(`service-jobs/${id}`), {
     placeholderData: undefined,
   });
+  // A scan opens the job it belongs to; a product barcode or SKU shows that product instead.
+  const productScan = useProductScan({ branchId: job?.branch_id });
+  useServiceJobScanner(true, productScan.lookup);
   const jobLoaded = job !== undefined && String(job.id) === id;
   const { printing, active: printActive, print } = usePrintQueue<PrintLayout>(jobLoaded);
 
@@ -130,6 +137,7 @@ function ServiceJobView() {
           breadcrumbs={[{ label: "Service" }, { label: "Service jobs", href: "/service/jobs" }, { label: job.number }]}
           actions={
             <>
+              <ScanField onScan={(code) => productScan.lookup(code)} placeholder="Scan product barcode…" className="w-full sm:w-60" />
               <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => print("receiving")}>
                 Receiving copy
               </Button>
@@ -189,7 +197,8 @@ function ServiceJobView() {
             />
             {job.status === "cancelled" && (
               <p className="mt-4 rounded-xl bg-red-500/5 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400">
-                This job was cancelled. No parts were taken from stock{job.advance_paid > 0 ? ` — remember to refund the advance of ${money(job.advance_paid)}` : ""}.
+                This job was cancelled. No parts were taken from stock
+                {job.advance_paid > 0 ? ` — remember to refund the advance of ${money(job.advance_paid)}` : ""}.
               </p>
             )}
             <ErrorBanner message={action.error?.message} />
@@ -199,7 +208,7 @@ function ServiceJobView() {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="space-y-6 xl:col-span-2">
             <Card>
-              <CardHeader title="Device & complaint" description="As recorded on the receiving copy." icon={<Smartphone className="h-[18px] w-[18px]" />} />
+              <CardHeader title="Device & complaint" description="As recorded on the receiving copy." icon={<Smartphone className="h-4.5 w-4.5" />} />
               <CardBody className="space-y-4 text-sm">
                 <div className="grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
                   <InfoLine label="Brand / model">{device}</InfoLine>
@@ -209,7 +218,15 @@ function ServiceJobView() {
                 <div>
                   <p className="mb-1.5 text-muted">Accessories received</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {accessoryLabels.length ? accessoryLabels.map((label) => <Badge key={label} tone="brand">{label}</Badge>) : <span className="text-muted italic">None</span>}
+                    {accessoryLabels.length ? (
+                      accessoryLabels.map((label) => (
+                        <Badge key={label} tone="brand">
+                          {label}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-muted italic">None</span>
+                    )}
                   </div>
                 </div>
                 <div>
@@ -229,7 +246,7 @@ function ServiceJobView() {
               <CardHeader
                 title="Repair & bill"
                 description={items.length ? `${items.length} part${items.length === 1 ? "" : "s"} used` : "No parts used yet"}
-                icon={<Wrench className="h-[18px] w-[18px]" />}
+                icon={<Wrench className="h-4.5 w-4.5" />}
                 action={
                   editable ? (
                     <ButtonLink href={`/service/jobs/edit?id=${job.id}`} size="sm" variant="subtle" icon={<Pencil className="h-3.5 w-3.5" />}>
@@ -245,7 +262,7 @@ function ServiceJobView() {
                 </CardBody>
               )}
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] table-stack text-sm">
+                <table className="w-full min-w-140 table-stack text-sm">
                   <thead>
                     <tr className="border-y border-line bg-surface-2/70 text-[11px] font-semibold tracking-wider text-muted uppercase">
                       <th className="px-5 py-2.5 text-left">Item</th>
@@ -301,7 +318,7 @@ function ServiceJobView() {
           </div>
 
           <div className="space-y-6">
-            <InfoCard title="Customer" icon={<UserRound className="h-[18px] w-[18px]" />}>
+            <InfoCard title="Customer" icon={<UserRound className="h-4.5 w-4.5" />}>
               <p className="pb-1 text-base font-semibold text-ink">{job.customer_name}</p>
               <InfoLine label="Mobile">
                 <a href={`tel:${job.customer_phone}`} className="text-brand hover:underline">
@@ -310,7 +327,7 @@ function ServiceJobView() {
               </InfoLine>
             </InfoCard>
 
-            <InfoCard title="Payment" icon={<CircleDollarSign className="h-[18px] w-[18px]" />}>
+            <InfoCard title="Payment" icon={<CircleDollarSign className="h-4.5 w-4.5" />}>
               <InfoLine label="Estimated cost">{job.estimated_cost !== null ? money(job.estimated_cost) : null}</InfoLine>
               <InfoLine label="Bill total">{money(job.total)}</InfoLine>
               <InfoLine label="Advance paid">{money(job.advance_paid)}</InfoLine>
@@ -335,7 +352,7 @@ function ServiceJobView() {
               )}
             </InfoCard>
 
-            <InfoCard title="Job" icon={<Building2 className="h-[18px] w-[18px]" />}>
+            <InfoCard title="Job" icon={<Building2 className="h-4.5 w-4.5" />}>
               <InfoLine label="Branch">{job.branch?.name}</InfoLine>
               <InfoLine label="Received">{date(job.received_date)}</InfoLine>
               <InfoLine label="Est. delivery">{job.estimated_delivery_date ? date(job.estimated_delivery_date) : null}</InfoLine>
@@ -411,16 +428,19 @@ function ServiceJobView() {
         message={
           items.length > 0 ? (
             <>
-              {items.length} part{items.length === 1 ? "" : "s"} will be deducted from <strong>{job.branch?.name}</strong> stock, and the bill of <strong>{money(job.total)}</strong> is locked.
+              {items.length} part{items.length === 1 ? "" : "s"} will be deducted from <strong>{job.branch?.name}</strong> stock, and the bill of{" "}
+              <strong>{money(job.total)}</strong> is locked.
             </>
           ) : (
             <>
-              No parts are recorded. The bill of <strong>{money(job.total)}</strong> will be locked — use <em>Update job</em> first if you need to add parts or a service charge.
+              No parts are recorded. The bill of <strong>{money(job.total)}</strong> will be locked — use <em>Update job</em> first if you need to add parts or
+              a service charge.
             </>
           )
         }
         confirmLabel="Mark ready"
       />
+      {productScan.modal}
     </>
   );
 }
@@ -463,7 +483,12 @@ function DeliverDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="success" loading={loading} icon={<ReceiptText className="h-4 w-4" />} onClick={() => onConfirm({ payment: n(paying), discount: n(discount), method, reference: reference.trim() || null })}>
+          <Button
+            variant="success"
+            loading={loading}
+            icon={<ReceiptText className="h-4 w-4" />}
+            onClick={() => onConfirm({ payment: n(paying), discount: n(discount), method, reference: reference.trim() || null })}
+          >
             Deliver & print receipt
           </Button>
         </>
@@ -479,7 +504,9 @@ function DeliverDialog({
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Discount">{(id) => <Input id={id} type="number" min={0} step="any" value={discount} onChange={(e) => setDiscount(e.target.value)} />}</Field>
+          <Field label="Discount">
+            {(id) => <Input id={id} type="number" min={0} step="any" value={discount} onChange={(e) => setDiscount(e.target.value)} />}
+          </Field>
           <Field label="Amount received" hint={remaining > 0.005 ? `${money(remaining)} left unpaid` : "Paid in full"}>
             {(id) => <Input id={id} type="number" min={0} step="any" value={paying} onChange={(e) => setPayment(e.target.value)} />}
           </Field>
@@ -516,13 +543,29 @@ function timeline(job: ServiceJob): TimelineEvent[] {
       key: "received",
       title: "Device received",
       time: dateTime(job.created_at),
-      description: [job.creator ? `by ${job.creator.name}` : null, job.advance_paid > 0 ? `advance ${money(job.advance_paid)}` : null].filter(Boolean).join(" · ") || undefined,
+      description:
+        [job.creator ? `by ${job.creator.name}` : null, job.advance_paid > 0 ? `advance ${money(job.advance_paid)}` : null].filter(Boolean).join(" · ") ||
+        undefined,
       tone: "slate",
     },
   ];
   if (job.started_at) events.push({ key: "started", title: "Repair started", time: dateTime(job.started_at), tone: "brand" });
-  if (job.completed_at) events.push({ key: "ready", title: "Ready for pickup", time: dateTime(job.completed_at), tone: "amber", description: `Parts cost ${money(job.cost_total)}` });
-  if (job.delivered_at) events.push({ key: "delivered", title: "Delivered to customer", time: dateTime(job.delivered_at), tone: "green", description: `Collected ${money(job.paid_on_delivery)}` });
+  if (job.completed_at)
+    events.push({
+      key: "ready",
+      title: "Ready for pickup",
+      time: dateTime(job.completed_at),
+      tone: "amber",
+      description: `Parts cost ${money(job.cost_total)}`,
+    });
+  if (job.delivered_at)
+    events.push({
+      key: "delivered",
+      title: "Delivered to customer",
+      time: dateTime(job.delivered_at),
+      tone: "green",
+      description: `Collected ${money(job.paid_on_delivery)}`,
+    });
   if (job.cancelled_at) events.push({ key: "cancelled", title: "Cancelled", time: dateTime(job.cancelled_at), tone: "red" });
   return events;
 }

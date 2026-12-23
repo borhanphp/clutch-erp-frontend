@@ -15,6 +15,7 @@ import { DataTable, Pagination, type Column } from "@/components/ui/table";
 import { statusCounts } from "@/components/documents/parts";
 import { ScanField } from "@/components/ui/scan-field";
 import { useOpenScannedJob, useServiceJobScanner } from "@/components/service/job-scanner";
+import { useProductScan } from "@/components/catalog/product-scan";
 
 type Status = "all" | "received" | "in_progress" | "ready" | "delivered" | "cancelled";
 
@@ -33,8 +34,10 @@ export default function ServiceJobsPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
-  useServiceJobScanner();
-  const openScannedJob = useOpenScannedJob();
+  // Scans open the job they belong to; a product barcode or SKU shows that product instead.
+  const productScan = useProductScan();
+  useServiceJobScanner(true, productScan.lookup);
+  const openScannedJob = useOpenScannedJob(productScan.lookup);
 
   const { data, isLoading, isFetching } = useScopedQuery(["service-jobs", "list", status, debounced, page], () =>
     http.get<Paginated<ServiceJob> & { counts: unknown; summary: ServiceJobSummary }>("service-jobs", {
@@ -74,7 +77,7 @@ export default function ServiceJobsPage() {
       key: "device",
       header: "Device",
       cell: (j) => (
-        <div className="max-w-[260px]">
+        <div className="max-w-65">
           <p className="truncate font-medium text-ink">{[j.device_brand, j.device_model].filter(Boolean).join(" ")}</p>
           <p className="truncate text-[11px] text-muted" title={j.problem}>
             {j.imei_1 ? <span className="font-mono">{j.imei_1} · </span> : null}
@@ -88,7 +91,11 @@ export default function ServiceJobsPage() {
       header: "Est. delivery",
       cell: (j) => {
         const overdue = ["received", "in_progress"].includes(j.status) && j.estimated_delivery_date !== null && j.estimated_delivery_date < todayIso;
-        return <span className={overdue ? "font-semibold whitespace-nowrap text-red-600 dark:text-red-400" : "whitespace-nowrap text-ink-2"}>{date(j.estimated_delivery_date)}</span>;
+        return (
+          <span className={overdue ? "font-semibold whitespace-nowrap text-red-600 dark:text-red-400" : "whitespace-nowrap text-ink-2"}>
+            {date(j.estimated_delivery_date)}
+          </span>
+        );
       },
     },
     {
@@ -108,7 +115,11 @@ export default function ServiceJobsPage() {
       key: "balance",
       header: "Due",
       align: "right",
-      cell: (j) => <span className={j.balance_due > 0 ? "tabular font-semibold text-amber-600 dark:text-amber-400" : "tabular text-muted"}>{j.balance_due > 0 ? money(j.balance_due) : "—"}</span>,
+      cell: (j) => (
+        <span className={j.balance_due > 0 ? "tabular font-semibold text-amber-600 dark:text-amber-400" : "tabular text-muted"}>
+          {j.balance_due > 0 ? money(j.balance_due) : "—"}
+        </span>
+      ),
     },
     { key: "status", header: "Status", cell: (j) => <ServiceStatusBadge status={j.status} /> },
   ];
@@ -121,7 +132,8 @@ export default function ServiceJobsPage() {
         breadcrumbs={[{ label: "Service" }, { label: "Service jobs" }]}
         actions={
           <>
-            <ScanField onScan={openScannedJob} placeholder="Scan slip / tag to deliver…" className="w-full sm:w-64" />
+            <ScanField onScan={(code) => productScan.lookup(code)} placeholder="Scan product barcode…" className="w-full sm:w-64" />
+            <ScanField onScan={openScannedJob} placeholder="Scan job slip / tag…" className="w-full sm:w-60" />
             <ButtonLink href="/service/jobs/new" icon={<Plus className="h-4 w-4" />}>
               Receive device
             </ButtonLink>
@@ -130,10 +142,37 @@ export default function ServiceJobsPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="On the bench" value={(counts.received ?? 0) + (counts.in_progress ?? 0)} icon={<Wrench className="h-[18px] w-[18px]" />} hint={summary?.overdue ? `${summary.overdue} past due date` : "None overdue"} loading={isLoading} />
-        <StatCard label="Ready for pickup" value={counts.ready ?? 0} icon={<PackageCheck className="h-[18px] w-[18px]" />} tone="violet" hint="Call the customer" loading={isLoading} />
-        <StatCard label="Delivered this month" value={money(summary?.revenue_this_month ?? 0)} icon={<CircleDollarSign className="h-[18px] w-[18px]" />} tone="green" hint={`${summary?.delivered_this_month ?? 0} jobs`} loading={isLoading} />
-        <StatCard label="Unpaid balances" value={money(summary?.balance_outstanding ?? 0)} icon={<AlarmClock className="h-[18px] w-[18px]" />} tone="amber" hint="On delivered jobs" loading={isLoading} />
+        <StatCard
+          label="On the bench"
+          value={(counts.received ?? 0) + (counts.in_progress ?? 0)}
+          icon={<Wrench className="h-4.5 w-4.5" />}
+          hint={summary?.overdue ? `${summary.overdue} past due date` : "None overdue"}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Ready for pickup"
+          value={counts.ready ?? 0}
+          icon={<PackageCheck className="h-4.5 w-4.5" />}
+          tone="violet"
+          hint="Call the customer"
+          loading={isLoading}
+        />
+        <StatCard
+          label="Delivered this month"
+          value={money(summary?.revenue_this_month ?? 0)}
+          icon={<CircleDollarSign className="h-4.5 w-4.5" />}
+          tone="green"
+          hint={`${summary?.delivered_this_month ?? 0} jobs`}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Unpaid balances"
+          value={money(summary?.balance_outstanding ?? 0)}
+          icon={<AlarmClock className="h-4.5 w-4.5" />}
+          tone="amber"
+          hint="On delivered jobs"
+          loading={isLoading}
+        />
       </div>
 
       <Card>
@@ -180,6 +219,7 @@ export default function ServiceJobsPage() {
           footer={<Pagination page={data} onChange={setPage} />}
         />
       </Card>
+      {productScan.modal}
     </div>
   );
 }

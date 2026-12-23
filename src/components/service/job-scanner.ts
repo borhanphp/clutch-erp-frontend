@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { http } from "@/lib/api";
+import { ApiError, http } from "@/lib/api";
 import { date } from "@/lib/format";
 import { useBarcodeScanner } from "@/lib/hooks";
 import type { ServiceJob } from "@/lib/types";
@@ -21,8 +21,10 @@ const REASONS: Record<string, string> = {
  *
  * The job just fetched is put in the cache first, so the page shows its current status even if
  * it was marked ready on another computer a moment ago.
+ *
+ * `onMiss` takes codes that match no job (e.g. a product barcode) instead of showing an error.
  */
-export function useOpenScannedJob() {
+export function useOpenScannedJob(onMiss?: (code: string) => unknown) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { scope } = useSession();
@@ -32,6 +34,10 @@ export function useOpenScannedJob() {
     try {
       job = await http.get<ServiceJob>("service-jobs/scan", { code: code.trim() });
     } catch (error) {
+      if (onMiss && error instanceof ApiError && error.status === 404) {
+        await onMiss(code);
+        return false;
+      }
       toast.error(error instanceof Error ? error.message : `No service job matches ${code}.`);
       return false;
     }
@@ -54,7 +60,7 @@ export function useOpenScannedJob() {
 }
 
 /** Open whichever job a handheld scanner reads while this page is showing. */
-export function useServiceJobScanner(enabled = true) {
-  const openScannedJob = useOpenScannedJob();
+export function useServiceJobScanner(enabled = true, onMiss?: (code: string) => unknown) {
+  const openScannedJob = useOpenScannedJob(onMiss);
   useBarcodeScanner((code) => void openScannedJob(code), { enabled });
 }

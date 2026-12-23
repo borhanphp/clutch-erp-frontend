@@ -130,12 +130,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               >
                 {/* Padding lives inside the collapsing wrapper so a closed section is truly 0px tall. */}
                 <div className="min-h-0 overflow-hidden">
-                  <ul className="mt-0.5 mb-1.5 ml-[19px] space-y-px border-l border-white/10 pl-2">
+                  <ul className="mt-0.5 mb-1.5 ml-4.75 space-y-px border-l border-white/10 pl-2">
                     {items.map((item) => {
                       const active = isActive(pathname, item.href);
                       return (
                         <li key={item.href} className="relative">
-                          {active && <span className="absolute top-1.5 bottom-1.5 -left-[9px] w-0.5 rounded-full bg-(--sidebar-accent)" aria-hidden />}
+                          {active && <span className="absolute top-1.5 bottom-1.5 -left-2.25 w-0.5 rounded-full bg-(--sidebar-accent)" aria-hidden />}
                           <Link
                             href={item.href}
                             onClick={onNavigate}
