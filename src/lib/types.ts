@@ -21,6 +21,8 @@ export interface User {
 export interface Organization {
   id: number;
   name: string;
+  /** Short line under the name at the top of the sidebar. */
+  tagline: string | null;
   logo_url: string | null;
   legal_name: string | null;
   email: string | null;
@@ -280,6 +282,8 @@ export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer"
 
 export interface Payment {
   id: number;
+  /** "sale": taken at the sale or on delivery; "due": a balance collected later. */
+  kind?: "sale" | "due";
   method: PaymentMethod;
   amount: number;
   reference: string | null;
@@ -382,6 +386,8 @@ export interface ServiceJob {
   total: number;
   cost_total: number;
   paid_on_delivery: number;
+  /** Dues collected after delivery, from Accounts → Customer dues. */
+  paid_later?: number;
   balance_due: number;
   warranty_days: number | null;
   notes: string | null;

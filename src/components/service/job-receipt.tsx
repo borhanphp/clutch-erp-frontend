@@ -141,6 +141,7 @@ function Row({ label, children, wide, tall }: { label: string; children: ReactNo
 function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string | null }) {
   const items = job.items ?? [];
   const subtotal = job.parts_total + job.service_charge;
+  const deliveryPayments = job.payments?.filter((payment) => payment.kind !== "due") ?? [];
 
   return (
     <div className="mt-4">
@@ -188,7 +189,8 @@ function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string |
           {job.discount > 0 && <BillLine label="Discount" value={`−${money(job.discount)}`} />}
           <BillLine label="Total" value={money(job.total)} strong />
           {job.advance_paid > 0 && <BillLine label="Advance paid" value={`−${money(job.advance_paid)}`} />}
-          <BillLine label={job.payments?.length ? `Paid now (${job.payments.map((payment) => paymentMethodLabel(payment.method)).join(" + ")})` : "Paid now"} value={`−${money(job.paid_on_delivery)}`} />
+          <BillLine label={deliveryPayments.length ? `Paid now (${deliveryPayments.map((payment) => paymentMethodLabel(payment.method)).join(" + ")})` : "Paid now"} value={`−${money(job.paid_on_delivery)}`} />
+          {(job.paid_later ?? 0) > 0 && <BillLine label="Paid since" value={`−${money(job.paid_later)}`} />}
           <BillLine label="Balance due" value={money(job.balance_due)} strong />
         </dl>
       </div>

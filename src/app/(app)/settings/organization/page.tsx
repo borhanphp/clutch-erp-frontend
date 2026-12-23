@@ -67,6 +67,7 @@ function OrganizationForm({ organization }: { organization: Organization }) {
   const { refresh } = useSession();
   const [form, setForm] = useState({
     name: organization.name ?? "",
+    tagline: organization.tagline ?? "",
     legal_name: organization.legal_name ?? "",
     email: organization.email ?? "",
     phone: organization.phone ?? "",
@@ -112,6 +113,11 @@ function OrganizationForm({ organization }: { organization: Organization }) {
             <FormGrid>
               <Field label="Display name" required error={err("name")}>
                 {(id) => <Input id={id} value={form.name} onChange={(e) => set("name")(e.target.value)} invalid={!!err("name")} />}
+              </Field>
+              <Field label="Tagline" error={err("tagline")} hint="The line under the name in the sidebar. Leave blank to hide it.">
+                {(id) => (
+                  <Input id={id} value={form.tagline} onChange={(e) => set("tagline")(e.target.value)} maxLength={60} placeholder="e.g. Mobile repair & accessories" invalid={!!err("tagline")} />
+                )}
               </Field>
               <Field label="Legal name" error={err("legal_name")}>
                 {(id) => <Input id={id} value={form.legal_name} onChange={(e) => set("legal_name")(e.target.value)} />}

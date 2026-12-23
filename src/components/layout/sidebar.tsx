@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, LogOut, Settings2 } from "lucide-react";
+import { ChevronRight, LogOut, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissions } from "@/lib/hooks";
 import { useSession } from "@/providers/session-provider";
@@ -16,19 +16,14 @@ const OPEN_SECTIONS_KEY = "clutch.nav.sections";
 /** Sections the user has explicitly opened (true) or closed (false). Unset sections follow the active route. */
 function readSectionState(): Record<string, boolean> {
   try {
-    const parsed: unknown = JSON.parse(
-      localStorage.getItem(OPEN_SECTIONS_KEY) ?? "{}",
-    );
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, boolean>)
-      : {};
+    const parsed: unknown = JSON.parse(localStorage.getItem(OPEN_SECTIONS_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, boolean>) : {};
   } catch {
     return {};
   }
 }
 
-const isActive = (pathname: string, href: string) =>
-  pathname === href || pathname.startsWith(`${href}/`);
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -46,28 +41,27 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-sidebar text-stone-300">
-      <div className="relative flex items-center gap-3 px-5 pt-6 pb-5">
-        <LogoMark src={organization.logo_url} />
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold tracking-tight text-white">
-            {organization.name}
-          </p>
-          <p className="text-[11px] font-medium tracking-wide text-stone-400 uppercase">
-            Inventory Cloud
-          </p>
+      {/* Organization identity: logo, name and the tagline set in Administration → Organization. */}
+      <Link
+        href="/dashboard"
+        onClick={onNavigate}
+        className="mx-3 mt-3 flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none"
+      >
+        <LogoMark src={organization.logo_url} className="h-10 w-10 rounded-xl ring-1 ring-white/10" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] leading-5 font-semibold tracking-tight text-white">{organization.name}</p>
+          {organization.tagline && <p className="truncate text-[12px] leading-4 text-stone-400">{organization.tagline}</p>}
         </div>
-      </div>
+      </Link>
 
-      <nav className="relative flex-1 space-y-1 overflow-y-auto px-3 pb-6">
+      <div className="mx-5 mt-3 h-px bg-[var(--sidebar-line)]" aria-hidden />
+
+      <nav aria-label="Main" className="relative flex-1 space-y-0.5 overflow-y-auto px-3 pt-3 pb-6 [scrollbar-width:thin]">
         {NAV.map((section) => {
-          const items = section.items.filter(
-            (item) => !item.permission || permissions[item.permission],
-          );
+          const items = section.items.filter((item) => !item.permission || permissions[item.permission]);
           if (items.length === 0) return null;
 
-          const containsActive = items.some((item) =>
-            isActive(pathname, item.href),
-          );
+          const containsActive = items.some((item) => isActive(pathname, item.href));
           const open = sections[section.title] ?? containsActive;
           const panelId = `nav-section-${section.title.toLowerCase()}`;
 
@@ -79,40 +73,23 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 className={cn(
-                  "group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[10.5px] font-bold tracking-[0.12em] uppercase transition",
+                  "group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold tracking-[0.08em] uppercase transition",
                   "focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none",
-                  open
-                    ? "text-stone-300"
-                    : "text-stone-500 hover:text-stone-300",
+                  open || containsActive ? "text-stone-300" : "text-stone-500 hover:text-stone-300",
                 )}
               >
-                <span className="flex-1 text-left">{section.title}</span>
-                {!open && containsActive && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-[var(--sidebar-accent)]"
-                    aria-hidden
-                  />
-                )}
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-200",
-                    open ? "rotate-0" : "-rotate-90",
-                  )}
+                <ChevronRight
+                  className={cn("h-3.5 w-3.5 shrink-0 text-stone-600 transition-transform duration-200 group-hover:text-stone-400", open && "rotate-90")}
                   aria-hidden
                 />
+                <span className="flex-1 text-left">{section.title}</span>
+                {!open && containsActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--sidebar-accent)]" aria-hidden />}
               </button>
 
-              <div
-                id={panelId}
-                inert={!open}
-                className={cn(
-                  "grid transition-[grid-template-rows] duration-200 ease-out",
-                  open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-                )}
-              >
+              <div id={panelId} inert={!open} className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
                 {/* Padding lives inside the collapsing wrapper so a closed section is truly 0px tall. */}
                 <div className="min-h-0 overflow-hidden">
-                  <ul className="space-y-0.5 pb-2">
+                  <ul className="space-y-px pt-0.5 pb-3">
                     {items.map((item) => {
                       const active = isActive(pathname, item.href);
                       const Icon = item.icon;
@@ -123,24 +100,21 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                             onClick={onNavigate}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition",
+                              "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition",
+                              "focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none",
                               active
-                                ? "bg-white/[0.08] text-white"
+                                ? "bg-white/[0.08] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]"
                                 : "text-stone-400 hover:bg-white/[0.04] hover:text-stone-100",
                             )}
                           >
-                            {active && (
-                              <span className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--sidebar-accent)]" />
-                            )}
                             <Icon
                               className={cn(
-                                "h-[18px] w-[18px] transition",
-                                active
-                                  ? "text-[var(--sidebar-accent)]"
-                                  : "text-stone-500 group-hover:text-stone-300",
+                                "h-[17px] w-[17px] shrink-0 transition",
+                                active ? "text-[var(--sidebar-accent)]" : "text-stone-500 group-hover:text-stone-300",
                               )}
+                              strokeWidth={active ? 2.1 : 1.8}
                             />
-                            {item.label}
+                            <span className="truncate">{item.label}</span>
                           </Link>
                         </li>
                       );
@@ -153,30 +127,34 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
 
-      <div className="relative border-t border-[var(--sidebar-line)] p-3">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <Avatar name={user.name} src={user.avatar_url} />
+      {/* Signed-in user. */}
+      <div className="p-3">
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--sidebar-line)] bg-white/[0.03] p-2">
+          <Avatar name={user.name} src={user.avatar_url} className="ring-2 ring-white/10" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">
-              {user.name}
-            </p>
-            <p className="truncate text-xs text-stone-400">{user.role_label}</p>
+            <p className="truncate text-[13px] leading-5 font-semibold text-white">{user.name}</p>
+            <p className="truncate text-[11.5px] leading-4 text-stone-400">{user.role_label}</p>
           </div>
-          <Link
-            href="/settings/profile"
-            onClick={onNavigate}
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-white/5 hover:text-white"
-            aria-label="Profile settings"
-          >
-            <Settings2 className="h-4 w-4" />
-          </Link>
-          <button
-            onClick={logout}
-            className="rounded-lg p-1.5 text-stone-400 hover:bg-white/5 hover:text-white"
-            aria-label="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center">
+            <Link
+              href="/settings/profile"
+              onClick={onNavigate}
+              title="Profile settings"
+              aria-label="Profile settings"
+              className="rounded-lg p-2 text-stone-400 transition hover:bg-white/[0.06] hover:text-white"
+            >
+              <Settings2 className="h-4 w-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="rounded-lg p-2 text-stone-400 transition hover:bg-red-500/10 hover:text-red-300"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

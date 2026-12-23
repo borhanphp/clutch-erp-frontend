@@ -118,6 +118,7 @@ function ServiceJobView() {
     a.value === "other" && job.accessories_note ? `Other: ${job.accessories_note}` : a.label,
   );
   const profit = job.total - job.cost_total;
+  const deliveryPayments = job.payments?.filter((payment) => payment.kind !== "due") ?? [];
 
   return (
     <>
@@ -316,9 +317,14 @@ function ServiceJobView() {
               {job.status === "delivered" && (
                 <InfoLine label="Paid on delivery">
                   {money(job.paid_on_delivery)}
-                  {job.payments?.length ? <span className="block text-xs font-normal text-muted">{job.payments.map((payment) => [paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")).join(", ")}</span> : null}
+                  {deliveryPayments.length ? (
+                    <span className="block text-xs font-normal text-muted">
+                      {deliveryPayments.map((payment) => [paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")).join(", ")}
+                    </span>
+                  ) : null}
                 </InfoLine>
               )}
+              {(job.paid_later ?? 0) > 0 && <InfoLine label="Collected later">{money(job.paid_later)}</InfoLine>}
               <InfoLine label="Balance due">
                 <span className={job.balance_due > 0 ? "text-amber-600 dark:text-amber-400" : undefined}>{money(job.balance_due)}</span>
               </InfoLine>
