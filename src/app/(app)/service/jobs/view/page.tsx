@@ -431,6 +431,11 @@ function ServiceJobView() {
               {items.length} part{items.length === 1 ? "" : "s"} will be deducted from <strong>{job.branch?.name}</strong> stock, and the bill of{" "}
               <strong>{money(job.total)}</strong> is locked.
             </>
+          ) : job.parts_total + job.service_charge <= 0 && (job.estimated_cost ?? 0) > 0 ? (
+            <>
+              Nothing is billed yet, so the estimated cost of <strong>{money(job.estimated_cost)}</strong> will be charged as the service charge and locked —
+              use <em>Update job</em> first if the final price is different.
+            </>
           ) : (
             <>
               No parts are recorded. The bill of <strong>{money(job.total)}</strong> will be locked — use <em>Update job</em> first if you need to add parts or
