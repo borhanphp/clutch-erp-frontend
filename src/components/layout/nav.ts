@@ -14,6 +14,7 @@ import {
   Package,
   PackageSearch,
   Printer,
+  Settings,
   Receipt,
   Ruler,
   ScanBarcode,
@@ -40,12 +41,18 @@ export interface NavItem {
 
 export interface NavSection {
   title: string;
+  /** Shown on the section's row in the sidebar. */
+  icon: LucideIcon;
+  /** Render the items as top-level links instead of a collapsible group. */
+  flat?: boolean;
   items: NavItem[];
 }
 
 export const NAV: NavSection[] = [
   {
     title: "Overview",
+    icon: LayoutDashboard,
+    flat: true,
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, keywords: "home kpi overview" },
       { label: "Reports", href: "/reports", icon: BarChart3, keywords: "valuation analytics low stock sales" },
@@ -53,10 +60,12 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Service",
+    icon: Wrench,
     items: [{ label: "Service jobs", href: "/service/jobs", icon: Wrench, keywords: "repair mobile phone device imei job receipt servicing" }],
   },
   {
     title: "Inventory",
+    icon: Boxes,
     items: [
       { label: "Stock levels", href: "/inventory/stock", icon: Boxes, keywords: "on hand quantity warehouse" },
       { label: "Movements", href: "/inventory/movements", icon: History, keywords: "ledger history audit" },
@@ -66,6 +75,7 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Catalog",
+    icon: Package,
     items: [
       { label: "Products", href: "/catalog/products", icon: Package, keywords: "items sku" },
       { label: "Categories", href: "/catalog/categories", icon: FolderTree },
@@ -74,6 +84,7 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Purchasing",
+    icon: Truck,
     items: [
       { label: "Reorder planner", href: "/purchasing/planner", icon: PackageSearch, keywords: "forecast demand auto reorder replenish low stock prediction" },
       { label: "Purchase orders", href: "/purchasing/orders", icon: ClipboardList, keywords: "po buy receive" },
@@ -82,6 +93,7 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Sales",
+    icon: ShoppingCart,
     items: [
       { label: "Point of sale", href: "/sales/pos", icon: ScanBarcode, keywords: "pos till checkout cash counter sell barcode scan receipt" },
       { label: "Sales orders", href: "/sales/orders", icon: ShoppingCart, keywords: "so sell invoice fulfil" },
@@ -91,6 +103,7 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Accounts",
+    icon: Wallet,
     items: [
       {
         label: "Cash & bank",
@@ -113,6 +126,7 @@ export const NAV: NavSection[] = [
   },
   {
     title: "Administration",
+    icon: Settings,
     items: [
       { label: "Organization", href: "/settings/organization", icon: Building, permission: "manageOrganization", keywords: "settings currency" },
       { label: "Companies", href: "/settings/companies", icon: Building2, permission: "manageCompanies" },

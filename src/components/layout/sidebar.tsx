@@ -25,6 +25,11 @@ function readSectionState(): Record<string, boolean> {
 
 const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+/** Shared look of a top-level row: a page link or a group toggle. */
+const ROW =
+  "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none";
+const ICON = "h-[18px] w-[18px] shrink-0 transition";
+
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const permissions = usePermissions();
@@ -56,14 +61,46 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mx-5 mt-3 h-px bg-(--sidebar-line)" aria-hidden />
 
-      <nav aria-label="Main" className="relative flex-1 space-y-0.5 overflow-y-auto px-3 pt-3 pb-6 scrollbar-thin">
+      <nav aria-label="Main" className="relative flex-1 space-y-1 overflow-y-auto px-3 pt-3 pb-6 scrollbar-thin">
         {NAV.map((section) => {
           const items = section.items.filter((item) => !item.permission || permissions[item.permission]);
           if (items.length === 0) return null;
 
+          // Top-level pages, and groups that hold a single page, are plain links: nothing to expand.
+          if (section.flat || items.length === 1) {
+            return (
+              <ul key={section.title} className={cn("space-y-1", section.flat && "pb-2")}>
+                {items.map((item) => {
+                  const active = isActive(pathname, item.href);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          ROW,
+                          active ? "bg-white/9 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]" : "text-stone-300 hover:bg-white/5 hover:text-white",
+                        )}
+                      >
+                        <Icon
+                          className={cn(ICON, active ? "text-(--sidebar-accent)" : "text-stone-400 group-hover:text-stone-200")}
+                          strokeWidth={active ? 2.1 : 1.8}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          }
+
           const containsActive = items.some((item) => isActive(pathname, item.href));
           const open = sections[section.title] ?? containsActive;
           const panelId = `nav-section-${section.title.toLowerCase()}`;
+          const SectionIcon = section.icon;
 
           return (
             <div key={section.title}>
@@ -72,48 +109,43 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={() => toggle(section.title, open)}
                 aria-expanded={open}
                 aria-controls={panelId}
-                className={cn(
-                  "group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold tracking-[0.08em] uppercase transition",
-                  "focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none",
-                  open || containsActive ? "text-stone-300" : "text-stone-500 hover:text-stone-300",
-                )}
+                className={cn(ROW, "w-full", containsActive ? "text-white" : "text-stone-300 hover:bg-white/5 hover:text-white")}
               >
-                <ChevronRight
-                  className={cn("h-3.5 w-3.5 shrink-0 text-stone-600 transition-transform duration-200 group-hover:text-stone-400", open && "rotate-90")}
+                <SectionIcon
+                  className={cn(ICON, containsActive ? "text-(--sidebar-accent)" : "text-stone-400 group-hover:text-stone-200")}
+                  strokeWidth={containsActive ? 2.1 : 1.8}
                   aria-hidden
                 />
-                <span className="flex-1 text-left">{section.title}</span>
-                {!open && containsActive && <span className="h-1.5 w-1.5 rounded-full bg-(--sidebar-accent)" aria-hidden />}
+                <span className="flex-1 truncate text-left">{section.title}</span>
+                <ChevronRight
+                  className={cn("h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 group-hover:text-stone-300", open && "rotate-90")}
+                  aria-hidden
+                />
               </button>
 
-              <div id={panelId} inert={!open} className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+              <div
+                id={panelId}
+                inert={!open}
+                className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}
+              >
                 {/* Padding lives inside the collapsing wrapper so a closed section is truly 0px tall. */}
                 <div className="min-h-0 overflow-hidden">
-                  <ul className="space-y-px pt-0.5 pb-3">
+                  <ul className="mt-0.5 mb-1.5 ml-[19px] space-y-px border-l border-white/10 pl-2">
                     {items.map((item) => {
                       const active = isActive(pathname, item.href);
-                      const Icon = item.icon;
                       return (
-                        <li key={item.href}>
+                        <li key={item.href} className="relative">
+                          {active && <span className="absolute top-1.5 bottom-1.5 -left-[9px] w-0.5 rounded-full bg-(--sidebar-accent)" aria-hidden />}
                           <Link
                             href={item.href}
                             onClick={onNavigate}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition",
+                              "flex h-8 items-center rounded-md px-2.5 text-[13px] transition",
                               "focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none",
-                              active
-                                ? "bg-white/8 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]"
-                                : "text-stone-400 hover:bg-white/4 hover:text-stone-100",
+                              active ? "bg-white/9 font-medium text-white" : "text-stone-400 hover:bg-white/5 hover:text-stone-100",
                             )}
                           >
-                            <Icon
-                              className={cn(
-                                "h-4.25 w-4.25 shrink-0 transition",
-                                active ? "text-(--sidebar-accent)" : "text-stone-500 group-hover:text-stone-300",
-                              )}
-                              strokeWidth={active ? 2.1 : 1.8}
-                            />
                             <span className="truncate">{item.label}</span>
                           </Link>
                         </li>
