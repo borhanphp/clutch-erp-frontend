@@ -45,7 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         href="/dashboard"
         onClick={onNavigate}
-        className="mx-3 mt-3 flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none"
+        className="mx-3 mt-3 flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-white/4 focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none"
       >
         <LogoMark src={organization.logo_url} className="h-10 w-10 rounded-xl ring-1 ring-white/10" />
         <div className="min-w-0 flex-1">
@@ -54,9 +54,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </Link>
 
-      <div className="mx-5 mt-3 h-px bg-[var(--sidebar-line)]" aria-hidden />
+      <div className="mx-5 mt-3 h-px bg-(--sidebar-line)" aria-hidden />
 
-      <nav aria-label="Main" className="relative flex-1 space-y-0.5 overflow-y-auto px-3 pt-3 pb-6 [scrollbar-width:thin]">
+      <nav aria-label="Main" className="relative flex-1 space-y-0.5 overflow-y-auto px-3 pt-3 pb-6 scrollbar-thin">
         {NAV.map((section) => {
           const items = section.items.filter((item) => !item.permission || permissions[item.permission]);
           if (items.length === 0) return null;
@@ -74,7 +74,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 aria-controls={panelId}
                 className={cn(
                   "group flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold tracking-[0.08em] uppercase transition",
-                  "focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none",
+                  "focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none",
                   open || containsActive ? "text-stone-300" : "text-stone-500 hover:text-stone-300",
                 )}
               >
@@ -83,7 +83,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   aria-hidden
                 />
                 <span className="flex-1 text-left">{section.title}</span>
-                {!open && containsActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--sidebar-accent)]" aria-hidden />}
+                {!open && containsActive && <span className="h-1.5 w-1.5 rounded-full bg-(--sidebar-accent)" aria-hidden />}
               </button>
 
               <div id={panelId} inert={!open} className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
@@ -101,16 +101,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                             aria-current={active ? "page" : undefined}
                             className={cn(
                               "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium transition",
-                              "focus-visible:ring-2 focus-visible:ring-[var(--sidebar-accent)]/50 focus-visible:outline-none",
+                              "focus-visible:ring-2 focus-visible:ring-(--sidebar-accent)/50 focus-visible:outline-none",
                               active
-                                ? "bg-white/[0.08] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]"
-                                : "text-stone-400 hover:bg-white/[0.04] hover:text-stone-100",
+                                ? "bg-white/8 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]"
+                                : "text-stone-400 hover:bg-white/4 hover:text-stone-100",
                             )}
                           >
                             <Icon
                               className={cn(
-                                "h-[17px] w-[17px] shrink-0 transition",
-                                active ? "text-[var(--sidebar-accent)]" : "text-stone-500 group-hover:text-stone-300",
+                                "h-4.25 w-4.25 shrink-0 transition",
+                                active ? "text-(--sidebar-accent)" : "text-stone-500 group-hover:text-stone-300",
                               )}
                               strokeWidth={active ? 2.1 : 1.8}
                             />
@@ -129,7 +129,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Signed-in user. */}
       <div className="p-3">
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--sidebar-line)] bg-white/[0.03] p-2">
+        <div className="flex items-center gap-3 rounded-xl border border-(--sidebar-line) bg-white/3 p-2">
           <Avatar name={user.name} src={user.avatar_url} className="ring-2 ring-white/10" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] leading-5 font-semibold text-white">{user.name}</p>
@@ -141,7 +141,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               title="Profile settings"
               aria-label="Profile settings"
-              className="rounded-lg p-2 text-stone-400 transition hover:bg-white/[0.06] hover:text-white"
+              className="rounded-lg p-2 text-stone-400 transition hover:bg-white/6 hover:text-white"
             >
               <Settings2 className="h-4 w-4" />
             </Link>
