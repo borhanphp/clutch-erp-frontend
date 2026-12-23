@@ -30,7 +30,7 @@ export default function SalesOrderPage() {
   const { data: order, error, isLoading } = useScopedQuery(["sales-orders", "detail", id], () => http.get<SalesOrder>(`sales-orders/${id}`), {
     placeholderData: undefined,
   });
-  // Till sales reprint their 80 mm receipt; sales orders print the page itself.
+  // Till sales reprint their roll receipt; sales orders print the page itself.
   const { printing, active: printActive, print } = usePrintQueue<"receipt">(order !== undefined);
 
   const action = useApiMutation((path: "confirm" | "fulfil" | "cancel") => http.post<SalesOrder>(`sales-orders/${id}/${path}`), {

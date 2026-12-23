@@ -1,17 +1,49 @@
+"use client";
+
 import { date } from "@/lib/format";
+import { rollMarginMm, usePrinterSettings } from "@/lib/printer";
 import type { ServiceJob } from "@/lib/types";
 import { Barcode } from "@/components/ui/barcode";
+import { StickerPage } from "@/components/documents/print-area";
 
 /**
- * Sticker or slip that stays with the device on the bench, printed on the 80 mm roll.
- * Scanning its barcode (the job number) opens the job; at pickup it is matched to the
- * customer's receiving copy, which carries the same barcode.
+ * Sticker or slip that stays with the device on the bench: a die-cut sticker when the printer
+ * is set up for stickers, otherwise a slip on the 58 or 80 mm roll. Scanning its barcode (the
+ * job number) opens the job; at pickup it is matched to the customer's receiving copy, which
+ * carries the same barcode.
  */
-export function DeviceTag({ job }: { job: ServiceJob }) {
+export function DeviceTag({ job, preview }: { job: ServiceJob; preview?: boolean }) {
+  const printer = usePrinterSettings();
   const device = [job.device_brand, job.device_model].filter(Boolean).join(" ");
 
+  if (printer.labelPaper === "sticker") {
+    const height = printer.stickerHeight;
+    // Small stickers keep what is needed to find the device: number, barcode, owner, model.
+    const roomy = height >= 40;
+    const barHeight = Math.min(14, Math.max(5, height - (roomy ? 24 : 13)));
+    return (
+      <StickerPage preview={preview}>
+        <div className="flex h-full flex-col overflow-hidden p-[1.5mm] text-[7pt] leading-tight">
+          <div className="flex items-baseline justify-between gap-1">
+            <span className="truncate font-mono text-[9.5pt] font-extrabold tracking-tight">{job.number}</span>
+            <span className="shrink-0 text-[6pt]">{date(job.received_date, "d MMM")}</span>
+          </div>
+          <Barcode value={job.number} height={`${barHeight}mm`} className="mt-[0.5mm]" showText={false} />
+          <p className="mt-[0.5mm] truncate text-[7.5pt] font-bold">
+            {job.customer_name}
+            {!roomy && job.customer_phone && <span className="font-mono font-normal"> · {job.customer_phone}</span>}
+          </p>
+          {roomy && <p className="truncate font-mono">{job.customer_phone}</p>}
+          {device && <p className="truncate">{device}</p>}
+          {roomy && job.imei_1 && <p className="truncate font-mono text-[6.5pt]">IMEI {job.imei_1}</p>}
+          {roomy && <p className="line-clamp-2">{job.problem}</p>}
+        </div>
+      </StickerPage>
+    );
+  }
+
   return (
-    <div className="px-[4mm] py-[3mm] text-[11px] leading-snug text-black">
+    <div className="py-[3mm] text-[11px] leading-snug text-black" style={{ paddingInline: `${rollMarginMm(printer.paperWidth)}mm` }}>
       <div className="flex items-baseline justify-between gap-2 border-b border-black pb-1">
         <span className="font-mono text-[17px] font-extrabold tracking-tight">{job.number}</span>
         <span className="text-[10px]">In {date(job.received_date, "d MMM")}</span>

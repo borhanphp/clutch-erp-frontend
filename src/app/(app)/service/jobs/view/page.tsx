@@ -18,11 +18,11 @@ import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timel
 import { JobReceipt, type ReceiptCopy } from "@/components/service/job-receipt";
 import { DeviceTag } from "@/components/service/device-tag";
 import { useServiceJobScanner } from "@/components/service/job-scanner";
-import { RollPrintArea } from "@/components/documents/print-area";
+import { LabelPrintArea } from "@/components/documents/print-area";
 
 type Confirm = "delete" | "cancel" | "start" | "complete" | "deliver" | null;
 
-/** The A4 receiving copy or delivery receipt, or the device tag on the 80 mm roll. */
+/** The A4 receiving copy or delivery receipt, or the device tag on the roll or a sticker. */
 type PrintLayout = ReceiptCopy | "tag";
 
 const PRINT_LAYOUTS: string[] = ["receiving", "delivery", "tag"];
@@ -353,9 +353,9 @@ function ServiceJobView() {
         </div>
       )}
       {printing === "tag" && (
-        <RollPrintArea active={printActive}>
+        <LabelPrintArea active={printActive}>
           <DeviceTag job={job} />
-        </RollPrintArea>
+        </LabelPrintArea>
       )}
 
       <DeliverDialog

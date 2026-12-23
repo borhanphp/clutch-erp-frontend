@@ -407,7 +407,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                 </label>
                 <label className="flex items-center gap-2 text-sm text-ink-2">
                   <Checkbox checked={tagAfterSave} onChange={(e) => setTagAfterSave(e.target.checked)} />
-                  <Tag className="h-4 w-4 text-muted" /> Print device tag (80 mm) after saving
+                  <Tag className="h-4 w-4 text-muted" /> Print device tag after saving
                 </label>
                 <Button type="submit" className="w-full" size="lg" loading={save.isPending} icon={<Save className="h-4 w-4" />}>
                   {editing ? "Save changes" : "Receive device"}

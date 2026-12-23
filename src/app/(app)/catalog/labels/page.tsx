@@ -1,20 +1,22 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Barcode as BarcodeIcon, Printer, Trash2 } from "lucide-react";
+import { AlertTriangle, Barcode as BarcodeIcon, Printer, Settings2, Trash2 } from "lucide-react";
 import { http } from "@/lib/api";
 import { money } from "@/lib/format";
 import { usePrintQueue, useScopedQuery } from "@/lib/hooks";
+import { usePrinterSettings } from "@/lib/printer";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Switch } from "@/components/ui/form";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { DocumentSkeleton, n } from "@/components/documents/parts";
-import { RollPrintArea } from "@/components/documents/print-area";
+import { LabelPrintArea } from "@/components/documents/print-area";
 import { ProductPicker, type LookupProduct } from "@/components/inventory/product-picker";
-import { DEFAULT_LABEL_SETTINGS, LabelSheet, labelCode, type LabelProduct, type LabelSettings } from "@/components/catalog/label-sheet";
+import { DEFAULT_LABEL_SETTINGS, LabelSheet, labelCode, rollLabelWidthMm, type LabelProduct, type LabelSettings } from "@/components/catalog/label-sheet";
 
 const SETTINGS_KEY = "clutch.label-settings";
 const MAX_LABELS = 500;
@@ -56,6 +58,9 @@ function ProductLabels() {
   const [lines, setLines] = useState<LabelLine[]>([]);
   const [settings, setSettingsState] = useState<LabelSettings>(readSettings);
   const { printing, active, print } = usePrintQueue<"labels">(true);
+  const printer = usePrinterSettings();
+  const onStickers = printer.labelPaper === "sticker";
+  const paperName = onStickers ? `${printer.stickerWidth} × ${printer.stickerHeight} mm stickers` : `the ${printer.paperWidth} mm roll`;
 
   const setSettings = (patch: Partial<LabelSettings>) => {
     const next = { ...settings, ...patch };
@@ -93,7 +98,7 @@ function ProductLabels() {
       <div className="space-y-6 print:hidden">
         <PageHeader
           title="Print labels"
-          description="Barcode price labels for the 80 mm roll printer. Scan a label at the till or into any product search."
+          description={`Barcode price labels on ${paperName}. Scan a label at the till or into any product search.`}
           breadcrumbs={[{ label: "Catalog" }, { label: "Products", href: "/catalog/products" }, { label: "Labels" }]}
           actions={
             <Button icon={<Printer className="h-4 w-4" />} disabled={labels.length === 0} onClick={() => print("labels")}>
@@ -157,16 +162,18 @@ function ProductLabels() {
             </Card>
 
             <Card>
-              <CardHeader title="Preview" description="Actual size on an 80 mm roll." />
+              <CardHeader title="Preview" description={`Actual size on ${paperName}.`} />
               <CardBody className="pt-0">
                 <div className="max-h-[520px] overflow-auto rounded-xl bg-surface-3 p-3">
-                  <div className="mx-auto w-[80mm] bg-white shadow-sm">
-                    {labels.length ? (
+                  {labels.length === 0 ? (
+                    <p className="mx-auto max-w-xs rounded-lg bg-white px-4 py-10 text-center text-xs text-stone-500">Labels appear here.</p>
+                  ) : onStickers ? (
+                    <LabelSheet labels={labels.slice(0, 24)} settings={settings} shopName={company.name} preview />
+                  ) : (
+                    <div className="mx-auto bg-white shadow-sm" style={{ width: `${printer.paperWidth}mm` }}>
                       <LabelSheet labels={labels.slice(0, 24)} settings={settings} shopName={company.name} />
-                    ) : (
-                      <p className="px-4 py-10 text-center text-xs text-stone-500">Labels appear here.</p>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
                 {labels.length > 24 && <p className="mt-2 text-center text-xs text-muted">Showing the first 24 of {labels.length}.</p>}
               </CardBody>
@@ -177,11 +184,22 @@ function ProductLabels() {
             <Card>
               <CardHeader title="Label layout" description="Saved on this computer." />
               <CardBody className="space-y-4 pt-0">
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-3 px-3 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink">{onStickers ? `Stickers ${printer.stickerWidth} × ${printer.stickerHeight} mm` : `${printer.paperWidth} mm roll`}</span>
+                    <span className="block text-xs text-muted">{onStickers ? `One label per sticker, on a ${printer.paperWidth} mm printer.` : "Labels printed one after another on plain paper."}</span>
+                  </span>
+                  <Link href="/settings/printer" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-brand hover:underline">
+                    <Settings2 className="h-3.5 w-3.5" />
+                    Printer setup
+                  </Link>
+                </div>
+                {!onStickers && (
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Across the roll">
                     {(id) => (
                       <Select id={id} value={settings.columns} onChange={(e) => setSettings({ columns: Number(e.target.value) as 1 | 2 })}>
-                        <option value={1}>1 wide (72 mm)</option>
+                        <option value={1}>1 wide ({rollLabelWidthMm(printer.paperWidth, 1)} mm)</option>
                         <option value={2}>2 across</option>
                       </Select>
                     )}
@@ -198,6 +216,7 @@ function ProductLabels() {
                     )}
                   </Field>
                 </div>
+                )}
                 <Switch checked={settings.showPrice} onChange={(showPrice) => setSettings({ showPrice })} label="Show price" description="Selling price including tax." />
                 <Switch checked={settings.showShop} onChange={(showShop) => setSettings({ showShop })} label="Show shop name" description={company.name} />
               </CardBody>
@@ -208,9 +227,9 @@ function ProductLabels() {
       </div>
 
       {printing === "labels" && (
-        <RollPrintArea active={active}>
+        <LabelPrintArea active={active}>
           <LabelSheet labels={labels} settings={settings} shopName={company.name} />
-        </RollPrintArea>
+        </LabelPrintArea>
       )}
     </>
   );

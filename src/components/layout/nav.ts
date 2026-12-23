@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Package,
   PackageSearch,
+  Printer,
   Ruler,
   ScanBarcode,
   ShoppingCart,
@@ -92,6 +93,7 @@ export const NAV: NavSection[] = [
       { label: "Companies", href: "/settings/companies", icon: Building2, permission: "manageCompanies" },
       { label: "Branches", href: "/settings/branches", icon: Store, permission: "manageCompanies", keywords: "warehouses stores locations" },
       { label: "Users", href: "/settings/users", icon: Users, permission: "manageCompanies", keywords: "team roles access" },
+      { label: "Printer setup", href: "/settings/printer", icon: Printer, keywords: "thermal receipt label sticker 58mm 80mm barcode print" },
     ],
   },
 ];

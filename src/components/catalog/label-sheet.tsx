@@ -1,10 +1,14 @@
-import { money } from "@/lib/format";
-import { Barcode } from "@/components/ui/barcode";
-import { ROLL_WIDTH_MM } from "@/components/documents/print-area";
+"use client";
 
-/** Thermal printers cannot print the outer 4 mm of an 80 mm roll. */
-const SIDE_MARGIN_MM = 4;
+import { money } from "@/lib/format";
+import { rollMarginMm, usePrinterSettings } from "@/lib/printer";
+import { cn } from "@/lib/utils";
+import { Barcode } from "@/components/ui/barcode";
+import { StickerPage } from "@/components/documents/print-area";
+
 const GAP_MM = 2;
+/** Blank border kept inside a die-cut sticker, so a slightly misaligned print is not cut off. */
+const STICKER_PADDING_MM = 1.5;
 
 export interface LabelSettings {
   columns: 1 | 2;
@@ -29,36 +33,60 @@ export function labelCode(product: LabelProduct): string {
   return product.barcode || product.sku;
 }
 
-/**
- * Price labels laid out on the 80 mm roll, one or two across, in the order given.
- * The price shown is what the customer pays, tax included.
- */
-export function LabelSheet({ labels, settings, shopName }: { labels: LabelProduct[]; settings: LabelSettings; shopName?: string }) {
-  const widthMm = (ROLL_WIDTH_MM - SIDE_MARGIN_MM * 2 - GAP_MM * (settings.columns - 1)) / settings.columns;
-  // Room left for the bars after two lines of name, the code under the bars and the price.
-  const barHeightMm = Math.max(6, settings.heightMm - (settings.showPrice ? 16 : 11) - (settings.showShop ? 2.5 : 0));
+/** Width of one label printed on the plain roll. */
+export function rollLabelWidthMm(paperWidth: 58 | 80, columns: 1 | 2): number {
+  return (paperWidth - rollMarginMm(paperWidth) * 2 - GAP_MM * (columns - 1)) / columns;
+}
 
+/**
+ * Price labels in the order given: on die-cut stickers one per sticker, or on the plain roll
+ * one or two across, depending on how this computer's printer is set up. The price shown is
+ * what the customer pays, tax included. `preview` draws stickers on screen with a gap between.
+ */
+export function LabelSheet({ labels, settings, shopName, preview }: { labels: LabelProduct[]; settings: LabelSettings; shopName?: string; preview?: boolean }) {
+  const printer = usePrinterSettings();
+
+  if (printer.labelPaper === "sticker") {
+    return (
+      <div className={cn(preview && "space-y-[2.5mm]")}>
+        {labels.map((product, index) => (
+          <StickerPage key={`${product.id}-${index}`} preview={preview}>
+            <Label product={product} settings={settings} shopName={shopName} heightMm={printer.stickerHeight} padding={STICKER_PADDING_MM} />
+          </StickerPage>
+        ))}
+      </div>
+    );
+  }
+
+  const margin = rollMarginMm(printer.paperWidth);
+  const widthMm = rollLabelWidthMm(printer.paperWidth, settings.columns);
   return (
     <div
       className="grid content-start text-black"
-      style={{
-        padding: `${GAP_MM}mm ${SIDE_MARGIN_MM}mm`,
-        gap: `${GAP_MM}mm`,
-        gridTemplateColumns: `repeat(${settings.columns}, ${widthMm}mm)`,
-      }}
+      style={{ padding: `${GAP_MM}mm ${margin}mm`, gap: `${GAP_MM}mm`, gridTemplateColumns: `repeat(${settings.columns}, ${widthMm}mm)` }}
     >
       {labels.map((product, index) => (
-        <div
-          key={`${product.id}-${index}`}
-          className="flex flex-col overflow-hidden px-[1mm] pt-[0.8mm] text-center leading-tight break-inside-avoid"
-          style={{ height: `${settings.heightMm}mm` }}
-        >
-          {settings.showShop && shopName && <p className="truncate text-[6.5pt] tracking-wide uppercase">{shopName}</p>}
-          <p className="line-clamp-2 shrink-0 text-[7.5pt] font-semibold">{product.name}</p>
-          <Barcode value={labelCode(product)} height={`${barHeightMm}mm`} className="mt-auto" textClassName="text-[6.5pt] tracking-normal" />
-          {settings.showPrice && <p className="mt-[0.5mm] text-[10pt] font-extrabold">{money(product.sell_price * (1 + product.tax_rate / 100))}</p>}
+        <div key={`${product.id}-${index}`} className="break-inside-avoid" style={{ height: `${settings.heightMm}mm` }}>
+          <Label product={product} settings={settings} shopName={shopName} heightMm={settings.heightMm} padding={0.8} />
         </div>
       ))}
+    </div>
+  );
+}
+
+function Label({ product, settings, shopName, heightMm, padding }: { product: LabelProduct; settings: LabelSettings; shopName?: string; heightMm: number; padding: number }) {
+  const nameLines = heightMm < 25 ? 1 : 2;
+  const showShop = settings.showShop && !!shopName && heightMm >= 25;
+  // Room left for the bars after the name, the code under the bars, the price and the padding.
+  const reserved = padding * 2 + nameLines * 3.3 + 3 + (settings.showPrice ? 4.8 : 0) + (showShop ? 2.6 : 0);
+  const barHeightMm = Math.min(18, Math.max(5, heightMm - reserved));
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden text-center leading-tight" style={{ padding: `${padding}mm` }}>
+      {showShop && <p className="truncate text-[6.5pt] tracking-wide uppercase">{shopName}</p>}
+      <p className={cn("shrink-0 text-[7.5pt] font-semibold", nameLines === 1 ? "truncate" : "line-clamp-2")}>{product.name}</p>
+      <Barcode value={labelCode(product)} height={`${barHeightMm}mm`} className="mt-auto" textClassName="text-[6.5pt] tracking-normal" />
+      {settings.showPrice && <p className="mt-[0.5mm] text-[10pt] font-extrabold">{money(product.sell_price * (1 + product.tax_rate / 100))}</p>}
     </div>
   );
 }
