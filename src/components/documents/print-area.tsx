@@ -37,7 +37,7 @@ export function RollPrintArea({ active, children, className }: { active: boolean
       aria-hidden
       style={{ width: `${paperWidth}mm` }}
       className={cn(
-        "pointer-events-none fixed top-0 -left-[200mm] bg-white text-black [print-color-adjust:exact] [-webkit-print-color-adjust:exact]",
+        "pointer-events-none fixed top-0 left-[-200mm] bg-white text-black [print-color-adjust:exact] [-webkit-print-color-adjust:exact]",
         "print:pointer-events-auto print:static",
         !active && "print:hidden",
         className,
