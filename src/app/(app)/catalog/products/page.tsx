@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Package, Plus, Printer } from "lucide-react";
+import { Package, Plus, Printer, Upload } from "lucide-react";
 import { http } from "@/lib/api";
 import { money, percent, qty } from "@/lib/format";
-import { useDebounced, usePermissions, useScopedQuery } from "@/lib/hooks";
+import { useDebounced, usePermissions, useScopedQuery, useTransientState } from "@/lib/hooks";
 import type { Category, Paginated, Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge, StockBadge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/form";
 import { EmptyState, FilterBar, PageHeader, SearchInput } from "@/components/ui/misc";
 import { DataTable, Pagination, type Column } from "@/components/ui/table";
 import { CategoryChip, ProductCell } from "@/components/inventory/bits";
+import { ProductImport } from "@/components/catalog/product-import";
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -25,17 +26,27 @@ export default function ProductsPage() {
   const [stock, setStock] = useState("");
   const [online, setOnline] = useState("");
   const [page, setPage] = useState(1);
+  const [importing, setImporting] = useTransientState(false);
   const debounced = useDebounced(search);
 
   const categories = useScopedQuery(["categories"], () => http.get<Category[]>("categories"));
   const { data, isLoading, isFetching } = useScopedQuery(["products", "list", { debounced, categoryId, status, stock, online, page }], () =>
-    http.get<Paginated<Product>>("products", { search: debounced, category_id: categoryId, status, stock, online, page }),
+    http.get<Paginated<Product>>("products", {
+      search: debounced,
+      category_id: categoryId,
+      status,
+      stock,
+      online,
+      page,
+    }),
   );
 
-  const resetPage = <T,>(setter: (v: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
+  const resetPage =
+    <T,>(setter: (v: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   const columns: Column<Product>[] = [
     {
@@ -50,10 +61,28 @@ export default function ProductsPage() {
         </span>
       ),
     },
-    { key: "category", header: "Category", cell: (p) => <CategoryChip category={p.category} /> },
-    { key: "unit", header: "Unit", cell: (p) => <span className="text-ink-2">{p.unit?.short_name ?? "—"}</span> },
-    { key: "cost", header: "Cost", align: "right", cell: (p) => <span className="tabular text-ink-2">{money(p.cost_price)}</span> },
-    { key: "price", header: "Price", align: "right", cell: (p) => <span className="tabular font-semibold">{money(p.sell_price)}</span> },
+    {
+      key: "category",
+      header: "Category",
+      cell: (p) => <CategoryChip category={p.category} />,
+    },
+    {
+      key: "unit",
+      header: "Unit",
+      cell: (p) => <span className="text-ink-2">{p.unit?.short_name ?? "—"}</span>,
+    },
+    {
+      key: "cost",
+      header: "Cost",
+      align: "right",
+      cell: (p) => <span className="tabular text-ink-2">{money(p.cost_price)}</span>,
+    },
+    {
+      key: "price",
+      header: "Price",
+      align: "right",
+      cell: (p) => <span className="tabular font-semibold">{money(p.sell_price)}</span>,
+    },
     {
       key: "margin",
       header: "Margin",
@@ -61,19 +90,28 @@ export default function ProductsPage() {
       cell: (p) => {
         const margin = p.sell_price > 0 ? ((p.sell_price - p.cost_price) / p.sell_price) * 100 : null;
         return (
-          <span className={cn("tabular font-medium", margin !== null && margin < 15 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400")}>
+          <span
+            className={cn(
+              "tabular font-medium",
+              margin !== null && margin < 15 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
+            )}
+          >
             {percent(margin)}
           </span>
         );
       },
     },
-    { key: "on_hand", header: "On hand", align: "right", cell: (p) => <span className="tabular font-semibold">{qty(p.on_hand, p.unit?.short_name)}</span> },
+    {
+      key: "on_hand",
+      header: "On hand",
+      align: "right",
+      cell: (p) => <span className="tabular font-semibold">{qty(p.on_hand, p.unit?.short_name)}</span>,
+    },
     {
       key: "status",
       header: "Status",
       align: "right",
-      cell: (p) =>
-        p.is_active ? <StockBadge onHand={p.on_hand ?? 0} reorderLevel={p.reorder_level} /> : <Badge tone="slate">Inactive</Badge>,
+      cell: (p) => (p.is_active ? <StockBadge onHand={p.on_hand ?? 0} reorderLevel={p.reorder_level} /> : <Badge tone="slate">Inactive</Badge>),
     },
   ];
 
@@ -88,9 +126,14 @@ export default function ProductsPage() {
               Print labels
             </ButtonLink>
             {permissions.manageInventory && (
-              <ButtonLink href="/catalog/products/new" icon={<Plus className="h-4 w-4" />}>
-                Add product
-              </ButtonLink>
+              <>
+                <Button variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImporting(true)}>
+                  Import
+                </Button>
+                <ButtonLink href="/catalog/products/new" icon={<Plus className="h-4 w-4" />}>
+                  Add product
+                </ButtonLink>
+              </>
             )}
           </>
         }
@@ -133,12 +176,24 @@ export default function ProductsPage() {
             <EmptyState
               icon={<Package className="h-6 w-6" />}
               title="No products found"
-              description={debounced || categoryId || stock || online ? "Try a different search or filter." : "Add your first product to start tracking stock."}
+              description={
+                debounced || categoryId || stock || online
+                  ? "Try a different search or filter."
+                  : "Add your first product, or import your whole list from a spreadsheet."
+              }
+              action={
+                !debounced && !categoryId && !stock && !online && permissions.manageInventory ? (
+                  <Button variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImporting(true)}>
+                    Import products
+                  </Button>
+                ) : undefined
+              }
             />
           }
           footer={<Pagination page={data} onChange={setPage} />}
         />
       </Card>
+      {permissions.manageInventory && <ProductImport open={importing} onClose={() => setImporting(false)} />}
     </div>
   );
 }
