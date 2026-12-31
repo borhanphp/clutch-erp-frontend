@@ -96,7 +96,9 @@ export function JobReceipt({ job, copy }: { job: ServiceJob; copy: ReceiptCopy }
             <Row label="Estimated cost">{job.estimated_cost !== null ? money(job.estimated_cost) : ""}</Row>
             {job.advance_paid > 0 && (
               <Row label="Advance paid">
-                <span className="font-semibold">{money(job.advance_paid)}</span>
+                <span className="font-semibold">
+                  {money(job.advance_paid)} ({[paymentMethodLabel(job.advance_method), job.advance_reference].filter(Boolean).join(" · ")})
+                </span>
               </Row>
             )}
           </>
@@ -141,7 +143,7 @@ function Row({ label, children, wide, tall }: { label: string; children: ReactNo
 function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string | null }) {
   const items = job.items ?? [];
   const subtotal = job.parts_total + job.service_charge;
-  const deliveryPayments = job.payments?.filter((payment) => payment.kind !== "due") ?? [];
+  const deliveryPayments = job.payments?.filter((payment) => payment.kind === "sale") ?? [];
 
   return (
     <div className="mt-4">
@@ -191,7 +193,9 @@ function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string |
           {job.advance_paid > 0 && <BillLine label="Advance paid" value={`−${money(job.advance_paid)}`} />}
           <BillLine label={deliveryPayments.length ? `Paid now (${deliveryPayments.map((payment) => paymentMethodLabel(payment.method)).join(" + ")})` : "Paid now"} value={`−${money(job.paid_on_delivery)}`} />
           {(job.paid_later ?? 0) > 0 && <BillLine label="Paid since" value={`−${money(job.paid_later)}`} />}
+          {job.refunded > 0 && <BillLine label="Given back" value={money(job.refunded)} />}
           <BillLine label="Balance due" value={money(job.balance_due)} strong />
+          {job.credit_due > 0 && <BillLine label="Owed to customer" value={money(job.credit_due)} />}
         </dl>
       </div>
     </div>

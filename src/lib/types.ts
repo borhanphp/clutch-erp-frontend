@@ -282,8 +282,8 @@ export type PaymentMethod = "cash" | "card" | "mobile_banking" | "bank_transfer"
 
 export interface Payment {
   id: number;
-  /** "sale": taken at the sale or on delivery; "due": a balance collected later. */
-  kind?: "sale" | "due";
+  /** "sale": taken at the sale or on delivery; "due": a balance collected later; "refund": given back (a negative amount). */
+  kind?: "sale" | "due" | "refund";
   method: PaymentMethod;
   amount: number;
   reference: string | null;
@@ -379,8 +379,12 @@ export interface ServiceJob {
   estimated_delivery_date: string | null;
   estimated_cost: number | null;
   advance_paid: number;
+  advance_method: PaymentMethod;
+  advance_reference: string | null;
   work_done: string | null;
   service_charge: number;
+  /** Deliberately charged nothing, as opposed to not billed yet. */
+  free_repair: boolean;
   parts_total: number;
   discount: number;
   total: number;
@@ -388,7 +392,11 @@ export interface ServiceJob {
   paid_on_delivery: number;
   /** Dues collected after delivery, from Accounts → Customer dues. */
   paid_later?: number;
+  /** Given back to the customer so far. */
+  refunded: number;
   balance_due: number;
+  /** What the shop still owes the customer: an advance above the bill, or one kept on a cancelled job. */
+  credit_due: number;
   warranty_days: number | null;
   notes: string | null;
   started_at: string | null;
@@ -409,6 +417,7 @@ export interface ServiceJobSummary {
   delivered_this_month: number;
   revenue_this_month: number;
   balance_outstanding: number;
+  credit_outstanding: number;
 }
 
 export type TransferStatus = "draft" | "in_transit" | "received" | "cancelled";

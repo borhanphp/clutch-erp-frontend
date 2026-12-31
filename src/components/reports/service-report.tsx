@@ -182,7 +182,7 @@ export function ServiceReport() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Repair income" value={money(t?.revenue)} icon={<CircleDollarSign className="h-[18px] w-[18px]" />} tone="brand" loading={isLoading} hint={`${num(t?.delivered ?? 0)} jobs delivered`} />
         <StatCard label="Profit after parts" value={money(t?.profit)} icon={<TrendingUp className="h-[18px] w-[18px]" />} tone="green" loading={isLoading} hint={t?.margin !== null && t?.margin !== undefined ? `${percent(t.margin)} margin` : "No deliveries yet"} />
-        <StatCard label="Cash collected" value={money(t?.collected)} icon={<Wallet className="h-[18px] w-[18px]" />} tone="violet" loading={isLoading} hint="Advances + payments at pickup" />
+        <StatCard label="Cash collected" value={money(t?.collected)} icon={<Wallet className="h-[18px] w-[18px]" />} tone="violet" loading={isLoading} hint="Advances + payments at pickup − refunds" />
         <StatCard label="Devices received" value={num(t?.received ?? 0)} icon={<Inbox className="h-[18px] w-[18px]" />} tone="blue" loading={isLoading} hint={t?.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
         <StatCard
           label="Average turnaround"

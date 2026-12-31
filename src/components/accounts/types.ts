@@ -19,7 +19,7 @@ export interface MoneyAccountsPayload {
   total: number;
 }
 
-export type AccountEntryType = "customer_payment" | "supplier_payment" | "expense" | "transfer" | "deposit" | "withdrawal";
+export type AccountEntryType = "customer_payment" | "customer_refund" | "supplier_payment" | "expense" | "transfer" | "deposit" | "withdrawal";
 
 export interface AccountEntry {
   id: number;

@@ -19,6 +19,7 @@ import type { AccountEntry, AccountEntryType, MoneyAccount, MoneyAccountType, St
 
 const ENTRY_TYPES: Record<AccountEntryType, { label: string; tone: "green" | "red" | "blue" | "violet" | "amber" | "slate" }> = {
   customer_payment: { label: "Customer payment", tone: "green" },
+  customer_refund: { label: "Customer refund", tone: "red" },
   supplier_payment: { label: "Supplier payment", tone: "amber" },
   expense: { label: "Expense", tone: "red" },
   transfer: { label: "Transfer", tone: "blue" },

@@ -2,41 +2,45 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Ban, Building2, CircleDollarSign, Hammer, PackageCheck, Pencil, Printer, ReceiptText, Smartphone, Tag, Trash2, UserRound, Wrench } from "lucide-react";
+import { Ban, Building2, CircleDollarSign, Hammer, PackageCheck, Pencil, Printer, ReceiptText, RotateCcw, Smartphone, Tag, Trash2, Undo2, UserRound, Wrench } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, dateTime, money, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, usePrintQueue, useScopedQuery, useTransientState } from "@/lib/hooks";
-import type { PaymentMethod, ServiceJob } from "@/lib/types";
-import { ACCESSORIES, PAYMENT_METHODS, paymentMethodLabel } from "@/lib/utils";
+import type { Payment, ServiceJob } from "@/lib/types";
+import { ACCESSORIES, paymentMethodLabel } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge, ServiceStatusBadge } from "@/components/ui/badge";
-import { Field, Input, Select } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/misc";
-import { ConfirmDialog, Modal } from "@/components/ui/overlay";
-import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timeline, TotalsList, n, type TimelineEvent } from "@/components/documents/parts";
+import { ConfirmDialog } from "@/components/ui/overlay";
+import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timeline, TotalsList, type TimelineEvent } from "@/components/documents/parts";
 import { JobReceipt, type ReceiptCopy } from "@/components/service/job-receipt";
 import { DeviceTag } from "@/components/service/device-tag";
+import { CancelJobDialog, CompleteDialog, DeliverDialog, RefundDialog, type DeliverBody } from "@/components/service/job-dialogs";
 import { useServiceJobScanner } from "@/components/service/job-scanner";
 import { useProductScan } from "@/components/catalog/product-scan";
 import { ScanField } from "@/components/ui/scan-field";
 import { LabelPrintArea } from "@/components/documents/print-area";
+import { ACCOUNTS_KEY } from "@/components/accounts/shared";
 
-type Confirm = "delete" | "cancel" | "start" | "complete" | "deliver" | null;
+type Confirm = "delete" | "cancel" | "start" | "complete" | "reopen" | "refund" | "deliver" | null;
+
+type JobAction = "start" | "complete" | "reopen" | "cancel" | "refund";
+
+const ACTION_DONE: Record<JobAction, string> = {
+  start: "is now in repair",
+  complete: "is ready for pickup",
+  reopen: "is back in repair",
+  cancel: "cancelled",
+  refund: "refund recorded",
+};
 
 /** The A4 receiving copy or delivery receipt, or the device tag on the roll or a sticker. */
 type PrintLayout = ReceiptCopy | "tag";
 
 const PRINT_LAYOUTS: string[] = ["receiving", "delivery", "tag"];
 
-interface DeliverBody {
-  payment: number;
-  discount: number;
-  method: PaymentMethod;
-  reference: string | null;
-}
-
-const INVALIDATE = [["service-jobs"], ["stock"], ["dashboard"], ["movements"], ["products"], ["customers"]];
+const INVALIDATE = [["service-jobs"], ["stock"], ["dashboard"], ["movements"], ["products"], ["customers"], ACCOUNTS_KEY, ["reports"]];
 
 // The job id travels in the query string (?id=) rather than a [id] segment, so the page is a
 // fixed route and the dev server needs no static-paths worker to serve it.
@@ -92,12 +96,16 @@ function ServiceJobView() {
     if (wantsDeliver) router.replace(`/service/jobs/view?id=${id}`);
   };
 
-  const action = useApiMutation((path: "start" | "complete" | "cancel") => http.post<ServiceJob>(`service-jobs/${id}/${path}`), {
+  const action = useApiMutation(({ path, body }: { path: JobAction; body?: object }) => http.post<ServiceJob>(`service-jobs/${id}/${path}`, body), {
     invalidate: INVALIDATE,
-    success: (result, path) =>
-      path === "start" ? `${result.number} is now in repair` : path === "complete" ? `${result.number} is ready for pickup` : `${result.number} cancelled`,
-    onSuccess: () => setConfirm(null),
+    success: (result, { path }) => `${result.number} ${ACTION_DONE[path]}`,
+    // Only its own dialog: the next one may already be open by the time everything has refreshed.
+    onSuccess: (_result, { path }) => setConfirm((current) => (current === path ? null : current)),
   });
+  const ask = (next: Confirm) => {
+    action.reset();
+    setConfirm(next);
+  };
 
   const deliver = useApiMutation((body: DeliverBody) => http.post<ServiceJob>(`service-jobs/${id}/deliver`, body), {
     invalidate: INVALIDATE,
@@ -125,7 +133,9 @@ function ServiceJobView() {
     a.value === "other" && job.accessories_note ? `Other: ${job.accessories_note}` : a.label,
   );
   const profit = job.total - job.cost_total;
-  const deliveryPayments = job.payments?.filter((payment) => payment.kind !== "due") ?? [];
+  const refunds = job.payments?.filter((payment) => payment.kind === "refund") ?? [];
+  const canRefund = job.credit_due > 0 && ["cancelled", "delivered"].includes(job.status);
+  const deliveryPayments = job.payments?.filter((payment) => payment.kind === "sale") ?? [];
 
   return (
     <>
@@ -154,9 +164,19 @@ function ServiceJobView() {
                   Delete
                 </Button>
               )}
-              {editable && permissions.manageInventory && (
-                <Button variant="secondary" icon={<Ban className="h-4 w-4" />} onClick={() => setConfirm("cancel")}>
+              {(editable || job.status === "ready") && permissions.manageInventory && (
+                <Button variant="secondary" icon={<Ban className="h-4 w-4" />} onClick={() => ask("cancel")}>
                   Cancel job
+                </Button>
+              )}
+              {job.status === "ready" && (
+                <Button variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => ask("reopen")}>
+                  Reopen
+                </Button>
+              )}
+              {canRefund && permissions.manageInventory && (
+                <Button icon={<Undo2 className="h-4 w-4" />} onClick={() => ask("refund")}>
+                  Give back {money(job.credit_due)}
                 </Button>
               )}
               {editable && (
@@ -165,12 +185,12 @@ function ServiceJobView() {
                 </ButtonLink>
               )}
               {job.status === "received" && (
-                <Button variant="secondary" icon={<Hammer className="h-4 w-4" />} onClick={() => setConfirm("start")}>
+                <Button variant="secondary" icon={<Hammer className="h-4 w-4" />} onClick={() => ask("start")}>
                   Start repair
                 </Button>
               )}
               {editable && (
-                <Button icon={<PackageCheck className="h-4 w-4" />} onClick={() => setConfirm("complete")}>
+                <Button icon={<PackageCheck className="h-4 w-4" />} onClick={() => ask("complete")}>
                   Mark ready
                 </Button>
               )}
@@ -197,11 +217,16 @@ function ServiceJobView() {
             />
             {job.status === "cancelled" && (
               <p className="mt-4 rounded-xl bg-red-500/5 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400">
-                This job was cancelled. No parts were taken from stock
-                {job.advance_paid > 0 ? ` — remember to refund the advance of ${money(job.advance_paid)}` : ""}.
+                This job was cancelled. No parts were used from stock.
+                {job.refunded > 0 && ` ${money(job.refunded)} was given back to the customer.`}
               </p>
             )}
-            <ErrorBanner message={action.error?.message} />
+            {canRefund && (
+              <p className="mt-4 rounded-xl bg-amber-500/10 px-4 py-2.5 text-sm font-medium text-amber-700 dark:text-amber-400">
+                {money(job.credit_due)} is still owed to the customer.
+                {permissions.manageInventory ? " Use Give back when you return it, so your accounts stay right." : " Ask a manager to give it back."}
+              </p>
+            )}
           </CardBody>
         </Card>
 
@@ -286,7 +311,7 @@ function ServiceJobView() {
                       </tr>
                     ))}
                     <tr className="border-b border-line last:border-0">
-                      <td className="px-5 py-3 font-medium text-ink">Service charge</td>
+                      <td className="px-5 py-3 font-medium text-ink">Service charge{job.free_repair && " (free repair)"}</td>
                       <td />
                       <td />
                       {job.completed_at && <td />}
@@ -330,21 +355,31 @@ function ServiceJobView() {
             <InfoCard title="Payment" icon={<CircleDollarSign className="h-4.5 w-4.5" />}>
               <InfoLine label="Estimated cost">{job.estimated_cost !== null ? money(job.estimated_cost) : null}</InfoLine>
               <InfoLine label="Bill total">{money(job.total)}</InfoLine>
-              <InfoLine label="Advance paid">{money(job.advance_paid)}</InfoLine>
+              <InfoLine label="Advance paid">
+                {money(job.advance_paid)}
+                {job.advance_paid > 0 && <span className="block text-xs font-normal text-muted">{[paymentMethodLabel(job.advance_method), job.advance_reference].filter(Boolean).join(" · ")}</span>}
+              </InfoLine>
               {job.status === "delivered" && (
                 <InfoLine label="Paid on delivery">
                   {money(job.paid_on_delivery)}
-                  {deliveryPayments.length ? (
-                    <span className="block text-xs font-normal text-muted">
-                      {deliveryPayments.map((payment) => [paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")).join(", ")}
-                    </span>
-                  ) : null}
+                  {deliveryPayments.length ? <span className="block text-xs font-normal text-muted">{describePayments(deliveryPayments)}</span> : null}
                 </InfoLine>
               )}
               {(job.paid_later ?? 0) > 0 && <InfoLine label="Collected later">{money(job.paid_later)}</InfoLine>}
+              {job.refunded > 0 && (
+                <InfoLine label="Given back">
+                  {money(job.refunded)}
+                  <span className="block text-xs font-normal text-muted">{describePayments(refunds)}</span>
+                </InfoLine>
+              )}
               <InfoLine label="Balance due">
                 <span className={job.balance_due > 0 ? "text-amber-600 dark:text-amber-400" : undefined}>{money(job.balance_due)}</span>
               </InfoLine>
+              {job.credit_due > 0 && (
+                <InfoLine label="Owed to customer">
+                  <span className="text-red-600 dark:text-red-400">{money(job.credit_due)}</span>
+                </InfoLine>
+              )}
               {job.completed_at && (
                 <InfoLine label="Profit (after parts cost)">
                   <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600"}>{money(profit)}</span>
@@ -396,150 +431,74 @@ function ServiceJobView() {
         onConfirm={() => remove.mutate(undefined)}
         loading={remove.isPending}
         title="Delete this job?"
-        message={`${job.number} will be permanently removed. This cannot be undone.`}
+        message={`${job.number} will be permanently removed. This cannot be undone.${job.advance_paid > 0 ? ` Its advance of ${money(job.advance_paid)} is also taken out of your accounts. If the customer really paid it, use Cancel job instead so the refund is recorded.` : ""}`}
         confirmLabel="Delete job"
       />
-      <ConfirmDialog
+      <CancelJobDialog
+        key={confirm === "cancel" ? `cancel-${job.id}` : "cancel-closed"}
+        job={job}
         open={confirm === "cancel"}
         onClose={() => setConfirm(null)}
-        onConfirm={() => action.mutate("cancel")}
         loading={action.isPending}
-        title="Cancel this job?"
-        message={`Use this when the customer takes the device back without a repair. No parts will be taken from stock.${job.advance_paid > 0 ? ` Refund the advance of ${money(job.advance_paid)}.` : ""}`}
-        confirmLabel="Cancel job"
+        error={action.error?.message}
+        onConfirm={(body) => action.mutate({ path: "cancel", body })}
+      />
+      <RefundDialog
+        key={confirm === "refund" ? `refund-${job.id}` : "refund-closed"}
+        job={job}
+        open={confirm === "refund"}
+        onClose={() => setConfirm(null)}
+        loading={action.isPending}
+        error={action.error?.message}
+        onConfirm={(body) => action.mutate({ path: "refund", body })}
+      />
+      <CompleteDialog
+        key={confirm === "complete" ? `complete-${job.id}` : "complete-closed"}
+        job={job}
+        open={confirm === "complete"}
+        onClose={() => setConfirm(null)}
+        loading={action.isPending}
+        error={action.error?.message}
+        onConfirm={(body) => action.mutate({ path: "complete", body })}
+      />
+      <ConfirmDialog
+        open={confirm === "reopen"}
+        tone="primary"
+        onClose={() => setConfirm(null)}
+        onConfirm={() => action.mutate({ path: "reopen" })}
+        loading={action.isPending}
+        title="Reopen this job?"
+        message={
+          <>
+            The job goes back to In repair so you can correct the bill or parts.
+            {items.length > 0 && " The parts used go back into stock until you mark it ready again."}
+            <ErrorBanner message={action.error?.message} />
+          </>
+        }
+        confirmLabel="Reopen"
       />
       <ConfirmDialog
         open={confirm === "start"}
         tone="primary"
         onClose={() => setConfirm(null)}
-        onConfirm={() => action.mutate("start")}
+        onConfirm={() => action.mutate({ path: "start" })}
         loading={action.isPending}
         title="Start the repair?"
-        message="The job moves to In repair. You can still add parts and charges."
-        confirmLabel="Start repair"
-      />
-      <ConfirmDialog
-        open={confirm === "complete"}
-        tone="primary"
-        onClose={() => setConfirm(null)}
-        onConfirm={() => action.mutate("complete")}
-        loading={action.isPending}
-        title="Mark as ready for pickup?"
         message={
-          items.length > 0 ? (
-            <>
-              {items.length} part{items.length === 1 ? "" : "s"} will be deducted from <strong>{job.branch?.name}</strong> stock, and the bill of{" "}
-              <strong>{money(job.total)}</strong> is locked.
-            </>
-          ) : job.parts_total + job.service_charge <= 0 && (job.estimated_cost ?? 0) > 0 ? (
-            <>
-              Nothing is billed yet, so the estimated cost of <strong>{money(job.estimated_cost)}</strong> will be charged as the service charge and locked —
-              use <em>Update job</em> first if the final price is different.
-            </>
-          ) : (
-            <>
-              No parts are recorded. The bill of <strong>{money(job.total)}</strong> will be locked — use <em>Update job</em> first if you need to add parts or
-              a service charge.
-            </>
-          )
+          <>
+            The job moves to In repair. You can still add parts and charges.
+            <ErrorBanner message={action.error?.message} />
+          </>
         }
-        confirmLabel="Mark ready"
+        confirmLabel="Start repair"
       />
       {productScan.modal}
     </>
   );
 }
 
-function DeliverDialog({
-  job,
-  open,
-  onClose,
-  onConfirm,
-  loading,
-  error,
-}: {
-  job: ServiceJob;
-  open: boolean;
-  onClose: () => void;
-  onConfirm: (body: DeliverBody) => void;
-  loading: boolean;
-  error?: string;
-}) {
-  const [discount, setDiscount] = useState(String(job.discount || ""));
-  const subtotal = job.parts_total + job.service_charge;
-  const total = subtotal - Math.min(n(discount), subtotal);
-  const owed = Math.max(0, total - job.advance_paid);
-  const [payment, setPayment] = useState<string | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [reference, setReference] = useState("");
-  const paying = payment ?? String(owed);
-  const remaining = owed - n(paying);
-  const methodHint = PAYMENT_METHODS.find((option) => option.value === method)?.hint;
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Deliver device"
-      description={`${job.number} · ${job.customer_name}`}
-      size="sm"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="success"
-            loading={loading}
-            icon={<ReceiptText className="h-4 w-4" />}
-            onClick={() => onConfirm({ payment: n(paying), discount: n(discount), method, reference: reference.trim() || null })}
-          >
-            Deliver & print receipt
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <TotalsList
-          rows={[
-            { label: "Parts + service", value: money(subtotal) },
-            { label: "Total after discount", value: money(total) },
-            { label: "Advance paid", value: `−${money(job.advance_paid)}`, muted: job.advance_paid === 0 },
-            { label: "To collect", value: money(owed), strong: true },
-          ]}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Discount">
-            {(id) => <Input id={id} type="number" min={0} step="any" value={discount} onChange={(e) => setDiscount(e.target.value)} />}
-          </Field>
-          <Field label="Amount received" hint={remaining > 0.005 ? `${money(remaining)} left unpaid` : "Paid in full"}>
-            {(id) => <Input id={id} type="number" min={0} step="any" value={paying} onChange={(e) => setPayment(e.target.value)} />}
-          </Field>
-        </div>
-        {n(paying) > 0 && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Paid by">
-              {(id) => (
-                <Select id={id} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-                  {PAYMENT_METHODS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            {method !== "cash" && (
-              <Field label="Reference" hint={methodHint}>
-                {(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />}
-              </Field>
-            )}
-          </div>
-        )}
-        <ErrorBanner message={error} />
-      </div>
-    </Modal>
-  );
+function describePayments(payments: Payment[]): string {
+  return payments.map((payment) => [paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")).join(", ");
 }
 
 function timeline(job: ServiceJob): TimelineEvent[] {
@@ -572,5 +531,13 @@ function timeline(job: ServiceJob): TimelineEvent[] {
       description: `Collected ${money(job.paid_on_delivery)}`,
     });
   if (job.cancelled_at) events.push({ key: "cancelled", title: "Cancelled", time: dateTime(job.cancelled_at), tone: "red" });
+  for (const refund of job.payments?.filter((payment) => payment.kind === "refund") ?? [])
+    events.push({
+      key: `refund-${refund.id}`,
+      title: "Money given back",
+      time: dateTime(refund.paid_at),
+      tone: "red",
+      description: `${money(Math.abs(refund.amount))} · ${describePayments([refund])}`,
+    });
   return events;
 }

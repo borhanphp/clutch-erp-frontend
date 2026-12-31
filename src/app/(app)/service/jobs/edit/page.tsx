@@ -50,7 +50,7 @@ function EditServiceJob() {
           <EmptyState
             icon={<Lock className="h-6 w-6" />}
             title="This job can no longer be changed"
-            description="Jobs are locked once they are ready, delivered or cancelled."
+            description={data.status === "ready" ? "Go back to the job and choose Reopen to correct it." : "Jobs are locked once they are delivered or cancelled."}
             action={
               <ButtonLink href={`/service/jobs/view?id=${data.id}`} variant="secondary">
                 Back to job

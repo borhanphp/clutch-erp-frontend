@@ -6,7 +6,7 @@ import { History, Info, PackagePlus, Printer, Save, Smartphone, Tag, Trash2, Use
 import { http } from "@/lib/api";
 import { date, money, qty, today } from "@/lib/format";
 import { useApiMutation, useDebounced, useScopedQuery } from "@/lib/hooks";
-import type { Paginated, ServiceJob } from "@/lib/types";
+import type { Paginated, PaymentMethod, ServiceJob } from "@/lib/types";
 import { ACCESSORIES, cn } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { Checkbox, Field, FormGrid, Input, Select, Textarea } from "@/components
 import { EmptyState } from "@/components/ui/misc";
 import { ProductPicker, type LookupProduct } from "@/components/inventory/product-picker";
 import { CellInput, ErrorBanner, TotalsList, n } from "@/components/documents/parts";
+import { MethodFields } from "@/components/service/job-dialogs";
 
 interface PartLine {
   key: string;
@@ -69,12 +70,14 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
     estimated_cost: str(job?.estimated_cost),
     advance_paid: str(job?.advance_paid || ""),
     work_done: job?.work_done ?? "",
-    service_charge: str(job?.service_charge || ""),
+    service_charge: job?.free_repair ? "0" : str(job?.service_charge || ""),
     discount: str(job?.discount || ""),
     warranty_days: str(job?.warranty_days),
     notes: job?.notes ?? "",
   });
   const [accessories, setAccessories] = useState<string[]>(job?.accessories ?? ["phone"]);
+  const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>(job?.advance_method ?? "cash");
+  const [advanceReference, setAdvanceReference] = useState(job?.advance_reference ?? "");
   const [parts, setParts] = useState<PartLine[]>(() => partsFrom(job));
   const [printAfterSave, setPrintAfterSave] = useState(!editing);
   const [tagAfterSave, setTagAfterSave] = useState(!editing);
@@ -129,6 +132,8 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
   const subtotal = partsTotal + n(form.service_charge);
   const discount = Math.min(n(form.discount), subtotal);
   const total = subtotal - discount;
+  // A typed 0 means free of charge; left empty, the bill is still to be decided.
+  const freeRepair = editing && form.service_charge.trim() !== "" && subtotal <= 0;
   const balance = (editing ? total : n(form.estimated_cost)) - n(form.advance_paid);
 
   const toggleAccessory = (value: string) =>
@@ -153,8 +158,11 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
       estimated_delivery_date: nullable(form.estimated_delivery_date),
       estimated_cost: nullable(form.estimated_cost) === null ? null : n(form.estimated_cost),
       advance_paid: n(form.advance_paid),
+      advance_method: advanceMethod,
+      advance_reference: advanceMethod === "cash" ? null : nullable(advanceReference),
       work_done: nullable(form.work_done),
       service_charge: n(form.service_charge),
+      free_repair: freeRepair,
       discount: n(form.discount),
       warranty_days: nullable(form.warranty_days) === null ? null : n(form.warranty_days),
       notes: nullable(form.notes),
@@ -325,7 +333,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                 </div>
               )}
               <FormGrid className="sm:grid-cols-3">
-                <Field label="Service charge" hint="Labour" error={err("service_charge")}>
+                <Field label="Service charge" hint={freeRepair ? "Free repair: the customer pays nothing" : "Labour. Enter 0 for a free repair"} error={err("service_charge")}>
                   {(id) => <Input id={id} type="number" min={0} step="any" value={form.service_charge} onChange={set("service_charge")} invalid={!!err("service_charge")} />}
                 </Field>
                 <Field label="Discount" error={err("discount")}>
@@ -377,6 +385,9 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                   {(id) => <Input id={id} type="number" min={0} step="any" value={form.advance_paid} onChange={set("advance_paid")} invalid={!!err("advance_paid")} />}
                 </Field>
               </FormGrid>
+              {n(form.advance_paid) > 0 && (
+                <MethodFields label="Advance paid by" method={advanceMethod} onMethod={setAdvanceMethod} reference={advanceReference} onReference={setAdvanceReference} />
+              )}
             </CardBody>
           </Card>
 
@@ -396,7 +407,9 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                       ]
                     : []),
                   { label: "Advance paid", value: n(form.advance_paid) > 0 ? `−${money(n(form.advance_paid))}` : money(0), muted: n(form.advance_paid) === 0 },
-                  { label: "Balance due", value: money(balance), strong: true },
+                  balance < 0 && (editing || form.estimated_cost.trim() !== "")
+                    ? { label: "Advance above the bill", value: money(-balance), strong: true }
+                    : { label: "Balance due", value: money(Math.max(0, balance)), strong: true },
                 ]}
               />
               <div className="mt-5 space-y-3">

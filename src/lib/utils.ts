@@ -30,7 +30,7 @@ export const MOVEMENT_STYLES: Record<string, { label: string; tone: Tone }> = {
   transfer_in: { label: "Transfer in", tone: "violet" },
   transfer_out: { label: "Transfer out", tone: "amber" },
   adjustment: { label: "Adjustment", tone: "red" },
-  service: { label: "Used in repair", tone: "brand" },
+  service: { label: "Repair parts", tone: "brand" },
 };
 
 /** Service job statuses get their own map: "received" means booked in here, not goods received. */

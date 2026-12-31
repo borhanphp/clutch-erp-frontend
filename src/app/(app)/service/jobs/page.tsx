@@ -116,9 +116,10 @@ export default function ServiceJobsPage() {
       header: "Due",
       align: "right",
       cell: (j) => (
-        <span className={j.balance_due > 0 ? "tabular font-semibold text-amber-600 dark:text-amber-400" : "tabular text-muted"}>
-          {j.balance_due > 0 ? money(j.balance_due) : "—"}
-        </span>
+        <div className={j.balance_due > 0 ? "tabular font-semibold text-amber-600 dark:text-amber-400" : "tabular text-muted"}>
+          {j.balance_due > 0 ? money(j.balance_due) : j.credit_due > 0 ? null : "—"}
+          {j.credit_due > 0 && <span className="text-xs font-semibold text-red-600 dark:text-red-400">Give back {money(j.credit_due)}</span>}
+        </div>
       ),
     },
     { key: "status", header: "Status", cell: (j) => <ServiceStatusBadge status={j.status} /> },
@@ -170,7 +171,7 @@ export default function ServiceJobsPage() {
           value={money(summary?.balance_outstanding ?? 0)}
           icon={<AlarmClock className="h-4.5 w-4.5" />}
           tone="amber"
-          hint="On delivered jobs"
+          hint={summary?.credit_outstanding ? `${money(summary.credit_outstanding)} to give back to customers` : "On delivered jobs"}
           loading={isLoading}
         />
       </div>
