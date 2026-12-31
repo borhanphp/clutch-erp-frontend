@@ -151,26 +151,36 @@ export function useBarcodeScanner(onScan: (code: string) => void, { enabled = tr
  * `printing` is the layout to render in the print area; `active` is true only while its
  * print dialog is due, for page-size rules that must not leak into other prints.
  *
- * `direct` may print a layout itself, without the dialog, by returning a promise.
+ * `direct` may print a layout itself, without the dialog, by returning a promise. The next
+ * layout waits for it: an open print dialog freezes the page, and the printer with it.
  */
 export function usePrintQueue<T>(ready: boolean, initial: T[] = [], direct?: (item: T) => Promise<void> | null) {
-  const [queue, setQueue] = useState<{ items: T[]; printed: boolean } | null>(() => (initial.length ? { items: initial, printed: false } : null));
+  const [queue, setQueue] = useState<{ items: T[]; printed: boolean; after?: Promise<unknown> } | null>(() => (initial.length ? { items: initial, printed: false } : null));
 
   const printDirect = useEffectEvent((item: T) => direct?.(item) ?? null);
 
   useEffect(() => {
     if (!queue || queue.printed || !ready) return;
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const printNext = () => {
+      let after: Promise<unknown> | undefined;
       try {
         const job = printDirect(queue.items[0]);
-        if (job) job.catch((error: Error) => toast.error(error.message));
+        if (job) after = job.catch((error: Error) => toast.error(error.message));
         else window.print();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Could not print.");
       }
-      setQueue(queue.items.length > 1 ? { items: queue.items.slice(1), printed: false } : { ...queue, printed: true });
-    }, 150);
-    return () => clearTimeout(timer);
+      setQueue(queue.items.length > 1 ? { items: queue.items.slice(1), printed: false, after } : { ...queue, printed: true });
+    };
+    void Promise.resolve(queue.after).then(() => {
+      if (!cancelled) timer = setTimeout(printNext, 150);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [queue, ready]);
 
   return {

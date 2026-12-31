@@ -155,7 +155,9 @@ input:-webkit-autofill:focus {
 }
 
 @media print {
-  .no-print {
+  /* Pop-up messages are for the screen, not the paper. */
+  .no-print,
+  [data-sonner-toaster] {
     display: none !important;
   }
   body {

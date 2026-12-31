@@ -6,6 +6,8 @@ import { History, Info, PackagePlus, Printer, Save, Smartphone, Tag, Trash2, Use
 import { http } from "@/lib/api";
 import { date, money, qty, today } from "@/lib/format";
 import { useApiMutation, useDebounced, useScopedQuery } from "@/lib/hooks";
+import { usePrinterSettings } from "@/lib/printer";
+import { printsDirect } from "@/lib/serial-printer";
 import type { Paginated, PaymentMethod, ServiceJob } from "@/lib/types";
 import { ACCESSORIES, cn, priceWithTax } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
@@ -49,6 +51,17 @@ function partsFrom(job: ServiceJob | undefined): PartLine[] {
 
 const str = (value: number | string | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
+const PRINT_CHOICES_KEY = "clutch.job-print";
+
+/** What to print after booking a device in, as last ticked on this computer. */
+function readPrintChoices(): { receiving?: boolean; tag?: boolean } {
+  try {
+    return JSON.parse(localStorage.getItem(PRINT_CHOICES_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Book a device in (mirrors the paper "receiving copy"), or update a job on the bench
  * with the work done, parts used and charges.
@@ -83,8 +96,16 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
   const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>(job?.advance_method ?? "cash");
   const [advanceReference, setAdvanceReference] = useState(job?.advance_reference ?? "");
   const [parts, setParts] = useState<PartLine[]>(() => partsFrom(job));
-  const [printAfterSave, setPrintAfterSave] = useState(!editing);
-  const [tagAfterSave, setTagAfterSave] = useState(!editing);
+  const [printChoices, setPrintChoices] = useState(() => (editing ? {} : readPrintChoices()));
+  // The receiving copy is an A4 page. A counter with a sticker printer often has no other, so there it waits to be ticked.
+  const stickersDirect = printsDirect(usePrinterSettings());
+  const printAfterSave = printChoices.receiving ?? (!editing && !stickersDirect);
+  const tagAfterSave = printChoices.tag ?? !editing;
+  const choosePrint = (patch: { receiving?: boolean; tag?: boolean }) => {
+    const next = { ...printChoices, ...patch };
+    setPrintChoices(next);
+    if (!editing) localStorage.setItem(PRINT_CHOICES_KEY, JSON.stringify(next));
+  };
 
   const set = (field: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -103,7 +124,8 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
       invalidate: [["service-jobs"], ["customers"], ["dashboard"], ACCOUNTS_KEY],
       success: (result) => (job ? `${result.number} updated` : `${result.number} received`),
       onSuccess: (result) => {
-        const layouts = [printAfterSave && "receiving", tagAfterSave && "tag"].filter(Boolean);
+        // The sticker first: straight to the printer it needs no dialog, so it is not held up by the receiving copy's.
+        const layouts = [tagAfterSave && "tag", printAfterSave && "receiving"].filter(Boolean);
         router.push(`/service/jobs/view?id=${result.id}${layouts.length ? `&print=${layouts.join(",")}` : ""}`);
       },
     },
@@ -420,11 +442,11 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
               <div className="mt-5 space-y-3">
                 <ErrorBanner message={generalError} />
                 <label className="flex items-center gap-2 text-sm text-ink-2">
-                  <Checkbox checked={printAfterSave} onChange={(e) => setPrintAfterSave(e.target.checked)} />
-                  <Printer className="h-4 w-4 text-muted" /> Print receiving copy after saving
+                  <Checkbox checked={printAfterSave} onChange={(e) => choosePrint({ receiving: e.target.checked })} />
+                  <Printer className="h-4 w-4 text-muted" /> Print receiving copy after saving (A4 printer)
                 </label>
                 <label className="flex items-center gap-2 text-sm text-ink-2">
-                  <Checkbox checked={tagAfterSave} onChange={(e) => setTagAfterSave(e.target.checked)} />
+                  <Checkbox checked={tagAfterSave} onChange={(e) => choosePrint({ tag: e.target.checked })} />
                   <Tag className="h-4 w-4 text-muted" /> Print barcode sticker after saving
                 </label>
                 <Button type="submit" className="w-full" size="lg" loading={save.isPending} icon={<Save className="h-4 w-4" />}>
