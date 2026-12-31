@@ -5,6 +5,7 @@ import { Check, Printer, ReceiptText, Tag } from "lucide-react";
 import { dateTime } from "@/lib/format";
 import { usePrintQueue } from "@/lib/hooks";
 import { rollMarginMm, savePrinterSettings, STICKER_SIZES, usePrinterSettings, type PrinterSettings } from "@/lib/printer";
+import { printsDirect, printStickers } from "@/lib/serial-printer";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,8 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/misc";
 import { Barcode } from "@/components/ui/barcode";
 import { LabelPrintArea, RollPrintArea } from "@/components/documents/print-area";
-import { DEFAULT_LABEL_SETTINGS, LabelSheet, type LabelProduct } from "@/components/catalog/label-sheet";
+import { DEFAULT_LABEL_SETTINGS, LabelSheet, priceSticker, type LabelProduct } from "@/components/catalog/label-sheet";
+import { DirectPrint } from "@/components/settings/direct-print";
 
 const SAMPLE_LABELS: LabelProduct[] = [
   { id: -1, name: "Test label — sample product", sku: "TEST-001", barcode: "2000000000015", sell_price: 1250, tax_rate: 0 },
@@ -22,7 +24,9 @@ const SAMPLE_LABELS: LabelProduct[] = [
 
 export default function PrinterSettingsPage() {
   const printer = usePrinterSettings();
-  const { printing, active, print } = usePrintQueue<"receipt" | "labels">(true);
+  const { printing, active, print } = usePrintQueue<"receipt" | "labels">(true, [], (item) =>
+    item === "labels" && printsDirect(printer) ? printStickers(SAMPLE_LABELS.map((label) => priceSticker(label, DEFAULT_LABEL_SETTINGS)), printer) : null,
+  );
 
   return (
     <>
@@ -65,6 +69,7 @@ export default function PrinterSettingsPage() {
                   />
                 </div>
                 {printer.labelPaper === "sticker" && <StickerSize key={`${printer.paperWidth}-${printer.stickerWidth}-${printer.stickerHeight}`} printer={printer} />}
+                {printer.labelPaper === "sticker" && <DirectPrint printer={printer} />}
               </CardBody>
             </Card>
 
@@ -90,8 +95,8 @@ export default function PrinterSettingsPage() {
                   under <em>Settings → Bluetooth &amp; devices → Printers &amp; scanners</em>. A printer that only works from a phone app cannot print from a browser.
                 </li>
                 <li>
-                  For stickers, open the printer&apos;s <em>Printing preferences</em> and set the paper to the sticker size (for example 40 × 30 mm) and the paper type to{" "}
-                  <em>label / gap</em>. Most mini printers find the gap by themselves after you load a new roll and press the feed button.
+                  For stickers, use <em>Print straight to the printer</em> on this page. It needs no paper size in Windows and keeps every label on its sticker; many
+                  printers&apos; Windows drivers are made for receipts and let labels creep off the stickers.
                 </li>
                 <li>
                   When printing from here the first time, pick the printer, open <em>More settings</em>, set <em>Margins</em> to <em>None</em>, <em>Scale</em> to 100 and turn off{" "}

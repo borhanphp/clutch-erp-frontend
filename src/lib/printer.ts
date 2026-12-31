@@ -14,9 +14,28 @@ export interface PrinterSettings {
   /** Size of one die-cut sticker, in mm, when `labelPaper` is "sticker". */
   stickerWidth: number;
   stickerHeight: number;
+  /** Blank backing paper between two stickers, in mm. */
+  stickerGap: number;
+  /** Send stickers straight to the printer's port, fed by exactly one sticker at a time, not through the print dialog. */
+  directPrint: boolean;
+  /** Move what is printed straight to the printer right (+) or left (−), and down (+) or up (−), in mm. */
+  shiftX: number;
+  shiftY: number;
 }
 
-export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = { paperWidth: 80, labelPaper: "roll", stickerWidth: 40, stickerHeight: 30 };
+export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
+  paperWidth: 80,
+  labelPaper: "roll",
+  stickerWidth: 40,
+  stickerHeight: 30,
+  stickerGap: 3,
+  directPrint: false,
+  shiftX: 0,
+  shiftY: 0,
+};
+
+/** On the shop's 58 mm printer the stickers sit 3 mm right of the print head's middle. */
+const SHIFT_X_58 = 3;
 
 /** Sticker rolls commonly sold for 58 mm and 80 mm label printers, width × height in mm. */
 export const STICKER_SIZES: [number, number][] = [
@@ -24,6 +43,7 @@ export const STICKER_SIZES: [number, number][] = [
   [40, 20],
   [40, 30],
   [40, 40],
+  [45, 35],
   [50, 20],
   [50, 25],
   [50, 30],
@@ -42,9 +62,10 @@ export function rollMarginMm(width: PaperWidth): number {
 const KEY = "clutch.printer-settings";
 const listeners = new Set<() => void>();
 
-function clamp(value: unknown, min: number, max: number, fallback: number): number {
+function clamp(value: unknown, min: number, max: number, fallback: number, step = 1): number {
   const number = Number(value);
-  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
+  if (value === undefined || value === null || !Number.isFinite(number)) return fallback;
+  return Number(Math.min(max, Math.max(min, Math.round(number / step) * step)).toFixed(1));
 }
 
 function normalize(value: Partial<PrinterSettings>): PrinterSettings {
@@ -55,6 +76,10 @@ function normalize(value: Partial<PrinterSettings>): PrinterSettings {
     // A sticker can be no wider than the roll it comes on.
     stickerWidth: clamp(value.stickerWidth, 15, paperWidth, Math.min(DEFAULT_PRINTER_SETTINGS.stickerWidth, paperWidth)),
     stickerHeight: clamp(value.stickerHeight, 10, 150, DEFAULT_PRINTER_SETTINGS.stickerHeight),
+    stickerGap: clamp(value.stickerGap, 0, 20, DEFAULT_PRINTER_SETTINGS.stickerGap, 0.1),
+    directPrint: value.directPrint === true,
+    shiftX: clamp(value.shiftX, -15, 15, paperWidth === 58 ? SHIFT_X_58 : 0, 0.5),
+    shiftY: clamp(value.shiftY, -10, 10, 0, 0.5),
   };
 }
 

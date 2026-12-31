@@ -2,9 +2,24 @@
 
 import { date } from "@/lib/format";
 import { rollMarginMm, usePrinterSettings } from "@/lib/printer";
+import type { Sticker } from "@/lib/sticker";
 import type { ServiceJob } from "@/lib/types";
 import { Barcode } from "@/components/ui/barcode";
 import { StickerPage } from "@/components/documents/print-area";
+
+/** The device tag for printing straight to the printer. */
+export function deviceTagSticker(job: ServiceJob): Sticker {
+  const device = [job.device_brand, job.device_model].filter(Boolean).join(" ");
+  const text = (value: string | null | undefined, line: { size: number; drop?: number; bold?: boolean; mono?: boolean }) =>
+    value ? [{ kind: "text" as const, text: value, ...line }] : [];
+  return [
+    ...text(job.number, { size: 30, bold: true, mono: true }),
+    { kind: "barcode", value: job.number },
+    ...text(job.customer_name, { size: 23, bold: true }),
+    ...text(job.customer_phone, { size: 21, mono: true, drop: 1 }),
+    ...text([device, date(job.received_date, "d MMM")].filter(Boolean).join(" · "), { size: 20, drop: 2 }),
+  ];
+}
 
 /**
  * Sticker or slip that stays with the device on the bench: a die-cut sticker when the printer

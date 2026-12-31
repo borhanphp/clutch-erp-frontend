@@ -8,7 +8,7 @@ import {
   type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/providers/session-provider";
@@ -150,14 +150,24 @@ export function useBarcodeScanner(onScan: (code: string) => void, { enabled = tr
  *
  * `printing` is the layout to render in the print area; `active` is true only while its
  * print dialog is due, for page-size rules that must not leak into other prints.
+ *
+ * `direct` may print a layout itself, without the dialog, by returning a promise.
  */
-export function usePrintQueue<T>(ready: boolean, initial: T[] = []) {
+export function usePrintQueue<T>(ready: boolean, initial: T[] = [], direct?: (item: T) => Promise<void> | null) {
   const [queue, setQueue] = useState<{ items: T[]; printed: boolean } | null>(() => (initial.length ? { items: initial, printed: false } : null));
+
+  const printDirect = useEffectEvent((item: T) => direct?.(item) ?? null);
 
   useEffect(() => {
     if (!queue || queue.printed || !ready) return;
     const timer = setTimeout(() => {
-      window.print();
+      try {
+        const job = printDirect(queue.items[0]);
+        if (job) job.catch((error: Error) => toast.error(error.message));
+        else window.print();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not print.");
+      }
       setQueue(queue.items.length > 1 ? { items: queue.items.slice(1), printed: false } : { ...queue, printed: true });
     }, 150);
     return () => clearTimeout(timer);

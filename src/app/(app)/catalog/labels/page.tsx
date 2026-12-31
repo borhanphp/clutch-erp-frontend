@@ -8,6 +8,7 @@ import { http } from "@/lib/api";
 import { money } from "@/lib/format";
 import { usePrintQueue, useScopedQuery } from "@/lib/hooks";
 import { usePrinterSettings } from "@/lib/printer";
+import { printsDirect, printStickers } from "@/lib/serial-printer";
 import { priceWithTax } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { DocumentSkeleton, n } from "@/components/documents/parts";
 import { LabelPrintArea } from "@/components/documents/print-area";
 import { ProductPicker, type LookupProduct } from "@/components/inventory/product-picker";
-import { DEFAULT_LABEL_SETTINGS, LabelSheet, labelCode, rollLabelWidthMm, type LabelProduct, type LabelSettings } from "@/components/catalog/label-sheet";
+import { DEFAULT_LABEL_SETTINGS, LabelSheet, labelCode, priceSticker, rollLabelWidthMm, type LabelProduct, type LabelSettings } from "@/components/catalog/label-sheet";
 
 const SETTINGS_KEY = "clutch.label-settings";
 const MAX_LABELS = 500;
@@ -58,7 +59,6 @@ function ProductLabels() {
   const itemsParam = useSearchParams().get("items");
   const [lines, setLines] = useState<LabelLine[]>([]);
   const [settings, setSettingsState] = useState<LabelSettings>(readSettings);
-  const { printing, active, print } = usePrintQueue<"labels">(true);
   const printer = usePrinterSettings();
   const onStickers = printer.labelPaper === "sticker";
   const paperName = onStickers ? `${printer.stickerWidth} × ${printer.stickerHeight} mm stickers` : `the ${printer.paperWidth} mm roll`;
@@ -93,6 +93,10 @@ function ProductLabels() {
   const labels = lines.flatMap((line) => Array.from({ length: Math.max(0, Math.floor(n(line.copies))) }, () => line.product)).slice(0, MAX_LABELS);
   const total = lines.reduce((sum, line) => sum + Math.max(0, Math.floor(n(line.copies))), 0);
   const withoutBarcode = lines.filter((line) => !line.product.barcode).length;
+
+  const { printing, active, print } = usePrintQueue<"labels">(true, [], () =>
+    printsDirect(printer) ? printStickers(labels.map((product) => priceSticker(product, settings, company.name)), printer) : null,
+  );
 
   return (
     <>

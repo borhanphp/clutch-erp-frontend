@@ -2,9 +2,12 @@
 
 import { money } from "@/lib/format";
 import { rollMarginMm, usePrinterSettings } from "@/lib/printer";
+import type { Sticker } from "@/lib/sticker";
+import { printsDirect } from "@/lib/serial-printer";
 import { cn, priceWithTax } from "@/lib/utils";
 import { Barcode } from "@/components/ui/barcode";
 import { StickerPage } from "@/components/documents/print-area";
+import { StickerPreview } from "@/components/documents/sticker-preview";
 
 const GAP_MM = 2;
 /** Blank border kept inside a die-cut sticker, so a slightly misaligned print is not cut off. */
@@ -33,6 +36,17 @@ export function labelCode(product: LabelProduct): string {
   return product.barcode || product.sku;
 }
 
+/** The same label for printing straight to the printer. */
+export function priceSticker(product: LabelProduct, settings: LabelSettings, shopName?: string): Sticker {
+  return [
+    ...(settings.showShop && shopName ? [{ kind: "text" as const, text: shopName, size: 18, drop: 2 }] : []),
+    { kind: "text", text: product.name, size: 22, bold: true, maxLines: 2, drop: 1 },
+    { kind: "barcode", value: labelCode(product) },
+    { kind: "text", text: labelCode(product), size: 19, mono: true, drop: 3 },
+    ...(settings.showPrice ? [{ kind: "text" as const, text: money(priceWithTax(product)), size: 30, bold: true }] : []),
+  ];
+}
+
 /** Width of one label printed on the plain roll. */
 export function rollLabelWidthMm(paperWidth: 58 | 80, columns: 1 | 2): number {
   return (paperWidth - rollMarginMm(paperWidth) * 2 - GAP_MM * (columns - 1)) / columns;
@@ -45,6 +59,16 @@ export function rollLabelWidthMm(paperWidth: 58 | 80, columns: 1 | 2): number {
  */
 export function LabelSheet({ labels, settings, shopName, preview }: { labels: LabelProduct[]; settings: LabelSettings; shopName?: string; preview?: boolean }) {
   const printer = usePrinterSettings();
+
+  if (preview && printsDirect(printer)) {
+    return (
+      <div className="space-y-[2.5mm]">
+        {labels.map((product, index) => (
+          <StickerPreview key={`${product.id}-${index}`} sticker={priceSticker(product, settings, shopName)} />
+        ))}
+      </div>
+    );
+  }
 
   if (printer.labelPaper === "sticker") {
     return (

@@ -6,6 +6,8 @@ import { Ban, Building2, CircleDollarSign, Hammer, PackageCheck, Pencil, Printer
 import { http } from "@/lib/api";
 import { date, dateTime, money, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, usePrintQueue, useScopedQuery, useTransientState } from "@/lib/hooks";
+import { usePrinterSettings } from "@/lib/printer";
+import { printsDirect, printStickers } from "@/lib/serial-printer";
 import type { Payment, ServiceJob } from "@/lib/types";
 import { ACCESSORIES, paymentMethodLabel } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -15,7 +17,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timeline, TotalsList, type TimelineEvent } from "@/components/documents/parts";
 import { JobReceipt, type ReceiptCopy } from "@/components/service/job-receipt";
-import { DeviceTag } from "@/components/service/device-tag";
+import { DeviceTag, deviceTagSticker } from "@/components/service/device-tag";
 import { CancelJobDialog, CompleteDialog, DeliverDialog, RefundDialog, type DeliverBody } from "@/components/service/job-dialogs";
 import { useServiceJobScanner } from "@/components/service/job-scanner";
 import { useProductScan } from "@/components/catalog/product-scan";
@@ -69,7 +71,10 @@ function ServiceJobView() {
   const productScan = useProductScan({ branchId: job?.branch_id });
   useServiceJobScanner(true, productScan.lookup);
   const jobLoaded = job !== undefined && String(job.id) === id;
-  const { printing, active: printActive, print } = usePrintQueue<PrintLayout>(jobLoaded);
+  const printer = usePrinterSettings();
+  const { printing, active: printActive, print } = usePrintQueue<PrintLayout>(jobLoaded, [], (layout) =>
+    layout === "tag" && job && printsDirect(printer) ? printStickers([deviceTagSticker(job)], printer) : null,
+  );
 
   // Arriving with ?print=receiving,tag (from the intake form) prints those straight away. This
   // page is one instance reused for every job (and kept while you are elsewhere), so the request
