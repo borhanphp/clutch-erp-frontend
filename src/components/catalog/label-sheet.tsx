@@ -72,7 +72,7 @@ export function LabelSheet({ labels, settings, shopName, preview }: { labels: La
 
   if (printer.labelPaper === "sticker") {
     return (
-      <div className={cn(preview && "space-y-[2.5mm]")} style={{ marginTop: "-25px" }}>
+      <div className={cn(preview && "space-y-[2.5mm]")}>
         {labels.map((product, index) => (
           <StickerPage key={`${product.id}-${index}`} preview={preview}>
             <Label product={product} settings={settings} shopName={shopName} heightMm={printer.stickerHeight} padding={STICKER_PADDING_MM} />
