@@ -28,14 +28,14 @@ export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   labelPaper: "roll",
   stickerWidth: 40,
   stickerHeight: 30,
-  stickerGap: 3,
+  stickerGap: 2.6,
   directPrint: false,
   shiftX: 0,
   shiftY: 0,
 };
 
-/** On the shop's 58 mm printer the stickers sit 3 mm right of the print head's middle. */
-const SHIFT_X_58 = 3;
+/** On the shop's 58 mm printer the stickers sit 1 mm right of the print head's middle. */
+const SHIFT_X_58 = 1;
 
 /** Sticker rolls commonly sold for 58 mm and 80 mm label printers, width × height in mm. */
 export const STICKER_SIZES: [number, number][] = [

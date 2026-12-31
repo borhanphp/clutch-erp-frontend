@@ -5,6 +5,7 @@ import { encodeBitmaps, encodeFeed, renderStickers, type Sticker } from "@/lib/s
 
 /** The parts of the Web Serial API used here; TypeScript does not ship its types. */
 interface SerialPort {
+  readonly readable: ReadableStream<Uint8Array> | null;
   readonly writable: WritableStream<Uint8Array<ArrayBuffer>> | null;
   open(options: { baudRate: number }): Promise<void>;
   close(): Promise<void>;
@@ -31,6 +32,23 @@ export function printsDirect(settings: PrinterSettings): boolean {
 
 const UNREACHABLE = "Could not reach the label printer. Check it is switched on and not busy with another print, then try again.";
 
+/** Asks the printer for its status (GS r 1): it answers in turn, so once everything sent before is done. */
+const ASK_STATUS = new Uint8Array([0x1d, 0x72, 0x01]);
+/** Longest wait for that answer; a printer that never answers still prints. */
+const DONE_TIMEOUT_MS = 10_000;
+
+/** Wait for the printer's answer, so the connection is not dropped with part of a label still on its way. */
+async function untilDone(reader: ReadableStreamDefaultReader<Uint8Array>) {
+  const timer = setTimeout(() => void reader.cancel().catch(() => undefined), DONE_TIMEOUT_MS);
+  try {
+    await reader.read();
+    await reader.cancel();
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
+  }
+}
+
 async function write(port: SerialPort, bytes: Uint8Array<ArrayBuffer>) {
   try {
     // Bluetooth ignores the speed; it only matters to a USB serial cable.
@@ -41,14 +59,16 @@ async function write(port: SerialPort, bytes: Uint8Array<ArrayBuffer>) {
   try {
     const writer = port.writable?.getWriter();
     if (!writer) throw new Error(UNREACHABLE);
+    // Listening before anything is sent, so the answer cannot be missed.
+    const reader = port.readable?.getReader();
     try {
       await writer.write(bytes);
+      await writer.write(ASK_STATUS);
       await writer.close();
     } finally {
       writer.releaseLock();
     }
-    // Let the last bytes leave the Bluetooth link before it is dropped.
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (reader) await untilDone(reader);
   } catch {
     throw new Error("The connection to the label printer was lost while printing.");
   } finally {

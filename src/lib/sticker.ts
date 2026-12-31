@@ -196,8 +196,10 @@ export function renderStickers(stickers: Sticker[], settings: PrinterSettings): 
 
 /** Rows sent at a time: the strip height the printer's own driver uses. */
 const BAND = 24;
-/** Reset, then the setup the printer's own driver sends before an image. */
-const SETUP = [0x1b, 0x40, 0x1d, 0x55, 0x42, 0x00, 0x18, 0x1b, 0x61, 0x00];
+/**
+ * Not the setup its Windows driver sends (GS U …): this printer then swallows the next few
+ * hundred bytes, which spoils the first label of every job.
+ */
 const RESET = [0x1b, 0x40];
 
 function feedBytes(rows: number): number[] {
@@ -209,23 +211,24 @@ function feedBytes(rows: number): number[] {
 /**
  * ESC/POS for the images one after another. An image strip (GS v 0) does not move the paper on
  * this printer: the feed (ESC J) after it does, so the feeds add up to exactly the rows drawn.
+ *
+ * The job is one long image cut into equal strips, blank ones included: a longer feed over the
+ * gap alone comes out about 1 mm short, and labels would creep.
  */
 export function encodeBitmaps(bitmaps: Bitmap[]): Uint8Array<ArrayBuffer> {
-  const parts: ArrayLike<number>[] = [SETUP];
-  let blank = 0;
-  for (const { bytesPerRow, rows, data } of bitmaps) {
-    for (let y = 0; y < rows; y += BAND) {
-      const height = Math.min(BAND, rows - y);
-      const strip = data.subarray(y * bytesPerRow, (y + height) * bytesPerRow);
-      if (strip.every((byte) => byte === 0)) {
-        blank += height;
-        continue;
-      }
-      parts.push(feedBytes(blank), [0x1d, 0x76, 0x30, 0, bytesPerRow & 255, bytesPerRow >> 8, height & 255, height >> 8], strip, feedBytes(height));
-      blank = 0;
-    }
+  const bytesPerRow = bitmaps[0]?.bytesPerRow ?? 0;
+  const image = join(bitmaps.map((bitmap) => bitmap.data));
+  const rows = bitmaps.reduce((sum, bitmap) => sum + bitmap.rows, 0);
+  const parts: ArrayLike<number>[] = [RESET];
+  for (let y = 0; y < rows; y += BAND) {
+    const height = Math.min(BAND, rows - y);
+    parts.push(
+      [0x1d, 0x76, 0x30, 0, bytesPerRow & 255, bytesPerRow >> 8, height & 255, height >> 8],
+      image.subarray(y * bytesPerRow, (y + height) * bytesPerRow),
+      feedBytes(height),
+    );
   }
-  parts.push(feedBytes(blank), RESET);
+  parts.push(RESET);
   return join(parts);
 }
 
