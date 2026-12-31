@@ -142,7 +142,7 @@ function ServiceJobView() {
                 Receiving copy
               </Button>
               <Button variant="ghost" icon={<Tag className="h-4 w-4" />} onClick={() => print("tag")}>
-                Device tag
+                Barcode sticker
               </Button>
               {job.status === "delivered" && (
                 <Button variant="secondary" icon={<ReceiptText className="h-4 w-4" />} onClick={() => print("delivery")}>
