@@ -83,12 +83,12 @@ export default function DashboardPage() {
           loading={isLoading}
         />
         <StatCard
-          label="Revenue this month"
+          label="Revenue this month, before tax"
           value={money(k?.revenue_month)}
           icon={<DollarSign className="h-[18px] w-[18px]" />}
           tone="green"
           delta={k ? delta(k.revenue_month, k.revenue_previous) : null}
-          deltaLabel="vs same period last month"
+          deltaLabel={k && k.repairs_revenue_month !== 0 ? `vs same period last month · ${money(k.repairs_revenue_month)} from repairs` : "vs same period last month"}
           loading={isLoading}
         />
         <StatCard
@@ -96,7 +96,7 @@ export default function DashboardPage() {
           value={percent(k?.gross_margin_month)}
           icon={<Percent className="h-[18px] w-[18px]" />}
           tone="violet"
-          hint={k ? `${k.orders_month} orders fulfilled this month` : undefined}
+          hint={k ? `${k.orders_month} sale${k.orders_month === 1 ? "" : "s"} · ${k.repairs_month} repair${k.repairs_month === 1 ? "" : "s"} this month` : undefined}
           loading={isLoading}
         />
         <StatCard
@@ -113,11 +113,11 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader
-            title="Sales vs purchases"
-            description="Fulfilled sales and goods received, last 30 days"
+            title="Income vs purchases"
+            description="Sales and repairs before tax, and goods received, last 30 days"
             action={
               <div className="flex gap-5 text-right">
-                <LegendTotal color="var(--series-1)" label="Sales" value={money(salesTotal, { compact: true })} />
+                <LegendTotal color="var(--series-1)" label="Sales & repairs" value={money(salesTotal, { compact: true })} />
                 <LegendTotal color="var(--series-2)" label="Purchases" value={money(purchaseTotal, { compact: true })} />
               </div>
             }
@@ -129,7 +129,7 @@ export default function DashboardPage() {
               <TrendChart
                 data={data?.trend ?? []}
                 series={[
-                  { key: "sales", label: "Sales", color: "var(--series-1)" },
+                  { key: "sales", label: "Sales & repairs", color: "var(--series-1)" },
                   { key: "purchases", label: "Purchases", color: "var(--series-2)" },
                 ]}
               />

@@ -27,7 +27,7 @@ interface MovementsPayload {
   by_day: { day: string; value_in: number; value_out: number }[];
 }
 
-const TYPE_ORDER = ["opening", "purchase", "transfer_in", "adjustment", "transfer_out", "sale", "service"];
+const TYPE_ORDER = ["opening", "purchase", "transfer_in", "adjustment", "transfer_out", "sale", "return", "service"];
 
 export function StockFlowReport() {
   const [range, setRange] = useState<DateRange>(() => lastDays(30));

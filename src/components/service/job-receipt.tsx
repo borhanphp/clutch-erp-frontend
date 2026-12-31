@@ -190,6 +190,7 @@ function Bill({ job, warrantyUntil }: { job: ServiceJob; warrantyUntil: string |
           <BillLine label="Subtotal" value={money(subtotal)} />
           {job.discount > 0 && <BillLine label="Discount" value={`−${money(job.discount)}`} />}
           <BillLine label="Total" value={money(job.total)} strong />
+          {job.tax_total > 0 && <BillLine label="Tax included" value={money(job.tax_total)} />}
           {job.advance_paid > 0 && <BillLine label="Advance paid" value={`−${money(job.advance_paid)}`} />}
           <BillLine label={deliveryPayments.length ? `Paid now (${deliveryPayments.map((payment) => paymentMethodLabel(payment.method)).join(" + ")})` : "Paid now"} value={`−${money(job.paid_on_delivery)}`} />
           {(job.paid_later ?? 0) > 0 && <BillLine label="Paid since" value={`−${money(job.paid_later)}`} />}

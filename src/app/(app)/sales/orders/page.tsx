@@ -7,6 +7,7 @@ import { http } from "@/lib/api";
 import { date, money } from "@/lib/format";
 import { useDebounced, useScopedQuery } from "@/lib/hooks";
 import type { Paginated, SalesOrder } from "@/lib/types";
+import { returnLabel } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -112,7 +113,16 @@ function SalesOrders() {
     { key: "order_date", header: "Date", cell: (o) => <span className="whitespace-nowrap text-ink-2">{date(o.order_date)}</span> },
     { key: "items", header: "Lines", align: "right", cell: (o) => <span className="tabular text-ink-2">{o.items_count ?? "—"}</span> },
     { key: "total", header: "Total", align: "right", cell: (o) => <span className="tabular font-semibold text-ink">{money(o.total)}</span> },
-    { key: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },
+    {
+      key: "status",
+      header: "Status",
+      cell: (o) => (
+        <span className="inline-flex flex-wrap gap-1.5">
+          <StatusBadge status={o.status} />
+          {o.returned_total > 0 && <Badge tone="amber">{returnLabel(o)}</Badge>}
+        </span>
+      ),
+    },
   ];
 
   return (

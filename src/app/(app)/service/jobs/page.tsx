@@ -163,7 +163,7 @@ export default function ServiceJobsPage() {
           value={money(summary?.revenue_this_month ?? 0)}
           icon={<CircleDollarSign className="h-4.5 w-4.5" />}
           tone="green"
-          hint={`${summary?.delivered_this_month ?? 0} jobs`}
+          hint={`${summary?.delivered_this_month ?? 0} jobs, before tax`}
           loading={isLoading}
         />
         <StatCard

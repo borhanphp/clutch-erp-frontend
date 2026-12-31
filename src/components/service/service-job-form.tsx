@@ -7,7 +7,7 @@ import { http } from "@/lib/api";
 import { date, money, qty, today } from "@/lib/format";
 import { useApiMutation, useDebounced, useScopedQuery } from "@/lib/hooks";
 import type { Paginated, PaymentMethod, ServiceJob } from "@/lib/types";
-import { ACCESSORIES, cn } from "@/lib/utils";
+import { ACCESSORIES, cn, priceWithTax } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { ProductPicker, type LookupProduct } from "@/components/inventory/product-picker";
 import { CellInput, ErrorBanner, TotalsList, n } from "@/components/documents/parts";
 import { MethodFields } from "@/components/service/job-dialogs";
+import { ACCOUNTS_KEY } from "@/components/accounts/shared";
 
 interface PartLine {
   key: string;
@@ -26,7 +27,9 @@ interface PartLine {
   on_hand: number | null;
   allow_negative: boolean;
   quantity: string;
+  /** What the customer pays for one, tax included. */
   unit_price: string;
+  tax_rate: number;
 }
 
 function partsFrom(job: ServiceJob | undefined): PartLine[] {
@@ -40,6 +43,7 @@ function partsFrom(job: ServiceJob | undefined): PartLine[] {
     allow_negative: false,
     quantity: String(item.quantity),
     unit_price: String(item.unit_price),
+    tax_rate: item.tax_rate,
   }));
 }
 
@@ -96,7 +100,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
   const save = useApiMutation(
     (body: Record<string, unknown>) => (job ? http.put<ServiceJob>(`service-jobs/${job.id}`, body) : http.post<ServiceJob>("service-jobs", body)),
     {
-      invalidate: [["service-jobs"], ["customers"], ["dashboard"]],
+      invalidate: [["service-jobs"], ["customers"], ["dashboard"], ACCOUNTS_KEY],
       success: (result) => (job ? `${result.number} updated` : `${result.number} received`),
       onSuccess: (result) => {
         const layouts = [printAfterSave && "receiving", tagAfterSave && "tag"].filter(Boolean);
@@ -121,7 +125,8 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
           on_hand: product.on_hand,
           allow_negative: product.allow_negative_stock,
           quantity: "1",
-          unit_price: String(product.sell_price),
+          unit_price: String(priceWithTax(product)),
+          tax_rate: product.tax_rate,
         },
       ];
     });
@@ -166,7 +171,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
       discount: n(form.discount),
       warranty_days: nullable(form.warranty_days) === null ? null : n(form.warranty_days),
       notes: nullable(form.notes),
-      items: parts.map((line) => ({ product_id: line.product_id, quantity: n(line.quantity), unit_price: n(line.unit_price) })),
+      items: parts.map((line) => ({ product_id: line.product_id, quantity: n(line.quantity), unit_price: n(line.unit_price), tax_rate: line.tax_rate })),
     });
   };
 
@@ -275,7 +280,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
               <Field label="Work done / diagnosis" error={err("work_done")}>
                 {(id) => <Textarea id={id} rows={2} value={form.work_done} onChange={set("work_done")} placeholder="e.g. Replaced display assembly and cleaned charging port" />}
               </Field>
-              <ProductPicker onSelect={addPart} branchId={form.branch_id ? Number(form.branch_id) : null} priceField="sell_price" placeholder="Add a part from inventory — search by name, SKU or barcode…" />
+              <ProductPicker onSelect={addPart} branchId={form.branch_id ? Number(form.branch_id) : null} priceField="with_tax" placeholder="Add a part from inventory — search by name, SKU or barcode…" />
               {parts.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-line">
                   <EmptyState icon={<PackagePlus className="h-6 w-6" />} title="No parts used" description="Labour-only repairs need no parts. Add any spare parts you fit." />
@@ -287,7 +292,7 @@ export function ServiceJobForm({ job }: { job?: ServiceJob }) {
                       <tr className="border-b border-line bg-surface-2/70 text-[11px] font-semibold tracking-wider text-muted uppercase">
                         <th className="px-4 py-2.5 text-left">Part</th>
                         <th className="w-28 px-2 py-2.5 text-right">Qty</th>
-                        <th className="w-32 px-2 py-2.5 text-right">Price</th>
+                        <th className="w-32 px-2 py-2.5 text-right">{parts.some((line) => line.tax_rate > 0) ? "Price incl. tax" : "Price"}</th>
                         <th className="w-28 px-4 py-2.5 text-right">Total</th>
                         <th className="w-12" />
                       </tr>

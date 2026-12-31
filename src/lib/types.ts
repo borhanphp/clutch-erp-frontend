@@ -196,7 +196,7 @@ export interface Partner {
   sales_orders_sum_total?: number | string | null;
 }
 
-export type MovementType = "opening" | "purchase" | "sale" | "transfer_in" | "transfer_out" | "adjustment" | "service";
+export type MovementType = "opening" | "purchase" | "sale" | "transfer_in" | "transfer_out" | "adjustment" | "service" | "return";
 
 export interface StockMovement {
   id: number;
@@ -295,12 +295,31 @@ export interface SalesOrderItem {
   sales_order_id: number;
   product_id: number;
   quantity: number;
+  returned_quantity: number;
   unit_price: number;
   discount: number;
   tax_rate: number;
   unit_cost: number;
   line_total: number;
   product?: ProductRef;
+}
+
+/** Goods brought back on a completed sale. */
+export interface SalesReturn {
+  id: number;
+  number: string;
+  reason: string | null;
+  /** Before tax. */
+  subtotal: number;
+  tax_total: number;
+  total: number;
+  /** Cost of what went back into stock. */
+  cost_total: number;
+  /** Given back; the rest came off what the customer owed. */
+  refunded: number;
+  returned_at: string;
+  creator?: UserRef | null;
+  items: { id: number; sales_order_item_id: number; quantity: number; line_total: number; restocked: boolean; product?: { id: number; name: string } }[];
 }
 
 export interface SalesOrder {
@@ -320,7 +339,10 @@ export interface SalesOrder {
   /** Delivery charged to the customer, included in the total (web shop orders). */
   delivery_charge: number;
   total: number;
+  /** Value of goods returned since, tax included. */
+  returned_total: number;
   cost_total: number;
+  /** Paid by the customer, less refunds. */
   paid_total: number;
   /** Web shop orders: where and how the shopper wants it delivered and paid. */
   delivery_zone: "inside_dhaka" | "outside_dhaka" | null;
@@ -341,6 +363,7 @@ export interface SalesOrder {
   company?: Pick<Company, "id" | "name" | "legal_name" | "phone" | "email" | "address" | "tax_number" | "logo_url">;
   creator?: UserRef | null;
   payments?: Payment[];
+  returns?: SalesReturn[];
 }
 
 export type ServiceJobStatus = "received" | "in_progress" | "ready" | "delivered" | "cancelled";
@@ -352,7 +375,9 @@ export interface ServiceJobItem {
   service_job_id: number;
   product_id: number;
   quantity: number;
+  /** Includes the tax. */
   unit_price: number;
+  tax_rate: number;
   unit_cost: number;
   line_total: number;
   product?: ProductRef;
@@ -387,6 +412,8 @@ export interface ServiceJob {
   free_repair: boolean;
   parts_total: number;
   discount: number;
+  /** Included in the total. */
+  tax_total: number;
   total: number;
   cost_total: number;
   paid_on_delivery: number;
@@ -523,10 +550,13 @@ export interface DashboardPayload {
     products: number;
     low_stock: number;
     out_of_stock: number;
+    /** Sales and repairs, before tax and less returns. */
     revenue_month: number;
+    repairs_revenue_month: number;
     revenue_previous: number;
     gross_margin_month: number | null;
     orders_month: number;
+    repairs_month: number;
     purchases_month: number;
     purchases_previous: number;
   };

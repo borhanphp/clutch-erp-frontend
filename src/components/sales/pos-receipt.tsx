@@ -16,7 +16,7 @@ export function PosReceipt({ order, change = 0 }: { order: SalesOrder; change?: 
   const branch = order.branch;
   const address = [branch?.address, branch?.city].filter(Boolean).join(", ") || shop?.address;
   const phone = branch?.phone || shop?.phone;
-  const due = Math.max(0, Math.round((order.total - order.paid_total) * 100) / 100);
+  const due = Math.max(0, Math.round((order.total - order.returned_total - order.paid_total) * 100) / 100);
   const { paperWidth } = usePrinterSettings();
   const narrow = paperWidth === 58;
 
@@ -59,8 +59,13 @@ export function PosReceipt({ order, change = 0 }: { order: SalesOrder; change?: 
         {order.discount_total > 0 && <Line label="Discount" value={`−${money(order.discount_total)}`} />}
         {order.tax_total > 0 && <Line label="Tax" value={money(order.tax_total)} />}
         <Line label="Total" value={money(order.total)} strong narrow={narrow} />
+        {order.returned_total > 0 && <Line label="Returned" value={`−${money(order.returned_total)}`} />}
         {(order.payments ?? []).map((payment) => (
-          <Line key={payment.id} label={[paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")} value={money(payment.amount)} />
+          <Line
+            key={payment.id}
+            label={[payment.kind === "refund" && "Given back", paymentMethodLabel(payment.method), payment.reference].filter(Boolean).join(" · ")}
+            value={money(Math.abs(payment.amount))}
+          />
         ))}
         {change > 0 && <Line label="Change" value={money(change)} />}
         {due > 0 && <Line label="Balance due" value={money(due)} strong narrow={narrow} />}

@@ -15,12 +15,13 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { ErrorBanner, TotalsList, n } from "@/components/documents/parts";
+import { ACCOUNTS_KEY } from "@/components/accounts/shared";
 import { RollPrintArea } from "@/components/documents/print-area";
 import { ProductPicker, type LookupProduct } from "@/components/inventory/product-picker";
 import { PosReceipt } from "@/components/sales/pos-receipt";
 import { useOpenScannedJob } from "@/components/service/job-scanner";
 
-const INVALIDATE = [["sales-orders"], ["stock"], ["products"], ["dashboard"], ["movements"], ["customers"]];
+const INVALIDATE = [["sales-orders"], ["stock"], ["products"], ["dashboard"], ["movements"], ["customers"], ["reports"], ACCOUNTS_KEY];
 
 interface CartLine {
   product: LookupProduct;

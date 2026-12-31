@@ -132,7 +132,7 @@ function ServiceJobView() {
   const accessoryLabels = ACCESSORIES.filter((a) => job.accessories?.includes(a.value as never)).map((a) =>
     a.value === "other" && job.accessories_note ? `Other: ${job.accessories_note}` : a.label,
   );
-  const profit = job.total - job.cost_total;
+  const profit = job.total - job.tax_total - job.cost_total;
   const refunds = job.payments?.filter((payment) => payment.kind === "refund") ?? [];
   const canRefund = job.credit_due > 0 && ["cancelled", "delivered"].includes(job.status);
   const deliveryPayments = job.payments?.filter((payment) => payment.kind === "sale") ?? [];
@@ -328,6 +328,7 @@ function ServiceJobView() {
                       { label: "Service charge", value: money(job.service_charge) },
                       { label: "Discount", value: job.discount > 0 ? `−${money(job.discount)}` : money(0), muted: job.discount === 0 },
                       { label: "Total", value: money(job.total), strong: true },
+                      ...(job.tax_total > 0 ? [{ label: "Tax included", value: money(job.tax_total), muted: true }] : []),
                     ]}
                   />
                 </div>

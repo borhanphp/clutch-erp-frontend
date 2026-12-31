@@ -31,6 +31,7 @@ export const MOVEMENT_STYLES: Record<string, { label: string; tone: Tone }> = {
   transfer_out: { label: "Transfer out", tone: "amber" },
   adjustment: { label: "Adjustment", tone: "red" },
   service: { label: "Repair parts", tone: "brand" },
+  return: { label: "Customer return", tone: "violet" },
 };
 
 /** Service job statuses get their own map: "received" means booked in here, not goods received. */
@@ -62,6 +63,16 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint?: stri
 
 export function paymentMethodLabel(method: string): string {
   return PAYMENT_METHODS.find((option) => option.value === method)?.label ?? method;
+}
+
+/** Delivery is never returned, so a sale whose goods all came back counts as returned. */
+export function returnLabel(order: { total: number; delivery_charge: number; returned_total: number }): string {
+  return order.returned_total >= order.total - order.delivery_charge - 0.005 ? "Returned" : "Part returned";
+}
+
+/** What the customer pays for one: the selling price with its tax, as on the label. */
+export function priceWithTax(product: { sell_price: number; tax_rate: number }): number {
+  return Math.round(product.sell_price * (1 + product.tax_rate / 100) * 100) / 100;
 }
 
 export const ADJUSTMENT_REASONS: { value: string; label: string }[] = [

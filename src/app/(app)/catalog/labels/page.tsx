@@ -8,6 +8,7 @@ import { http } from "@/lib/api";
 import { money } from "@/lib/format";
 import { usePrintQueue, useScopedQuery } from "@/lib/hooks";
 import { usePrinterSettings } from "@/lib/printer";
+import { priceWithTax } from "@/lib/utils";
 import { useSession } from "@/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -126,7 +127,7 @@ function ProductLabels() {
                             {!line.product.barcode && <span className="ml-2 font-sans text-amber-600 dark:text-amber-400">no barcode — label uses the SKU</span>}
                           </p>
                         </div>
-                        <span className="tabular hidden text-sm text-ink-2 sm:block">{money(line.product.sell_price * (1 + line.product.tax_rate / 100))}</span>
+                        <span className="tabular hidden text-sm text-ink-2 sm:block">{money(priceWithTax(line.product))}</span>
                         <div className="w-20 shrink-0">
                           <Input
                             type="number"

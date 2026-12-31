@@ -46,7 +46,7 @@ function initialState(product?: Product): FormState {
     description: product?.description ?? "",
     cost_price: product ? String(product.cost_price) : "",
     sell_price: product ? String(product.sell_price) : "",
-    tax_rate: product ? String(product.tax_rate) : "10",
+    tax_rate: product ? String(product.tax_rate) : "0",
     reorder_level: product ? String(product.reorder_level) : "0",
     reorder_quantity: product ? String(product.reorder_quantity) : "0",
     preferred_supplier_id: product?.preferred_supplier_id ? String(product.preferred_supplier_id) : "",
@@ -208,7 +208,7 @@ export function ProductForm({ product }: { product?: Product }) {
                   <Input id={id} type="number" min="0" step="0.01" value={form.sell_price} onChange={(e) => set("sell_price", e.target.value)} invalid={!!err("sell_price")} leading={<DollarSign className="h-4 w-4" />} />
                 )}
               </Field>
-              <Field label="Tax rate" error={err("tax_rate")}>
+              <Field label="Tax rate" error={err("tax_rate")} hint="Added on top of the sell price. Leave 0 if you do not charge tax or the price already includes it.">
                 {(id) => <Input id={id} type="number" min="0" max="100" step="0.01" value={form.tax_rate} onChange={(e) => set("tax_rate", e.target.value)} trailing="%" />}
               </Field>
             </FormGrid>
@@ -217,6 +217,11 @@ export function ProductForm({ product }: { product?: Product }) {
               <Metric label="Margin" value={percent(margin)} tone={margin === null ? undefined : margin < 0 ? "bad" : margin < 15 ? "warn" : "good"} />
               <Metric label="Markup" value={percent(markup)} />
             </div>
+            {shopPrice !== price && (
+              <p className="mt-3 text-sm text-ink-2">
+                Customers pay <strong>{money(shopPrice)}</strong> including tax, at the till, in repairs and in the web shop.
+              </p>
+            )}
           </CardBody>
         </Card>
       </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { Ban, Building2, CheckCircle2, CircleDollarSign, Globe, PackageCheck, Pencil, Printer, ShoppingBag, Trash2, TrendingUp, Truck, UserRound } from "lucide-react";
+import { Ban, Building2, CheckCircle2, CircleDollarSign, Globe, PackageCheck, Pencil, Printer, ShoppingBag, Trash2, TrendingUp, Truck, Undo2, UserRound } from "lucide-react";
 import { http } from "@/lib/api";
 import { date, dateTime, money, percent, qty } from "@/lib/format";
 import { useApiMutation, usePermissions, usePrintQueue, useScopedQuery, useTransientState } from "@/lib/hooks";
 import type { SalesOrder } from "@/lib/types";
-import { cn, paymentMethodLabel } from "@/lib/utils";
+import { cn, paymentMethodLabel, returnLabel } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -14,12 +14,14 @@ import { StatusBadge } from "@/components/ui/badge";
 import { PageHeader, ProgressBar } from "@/components/ui/misc";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { DocumentSkeleton, ErrorBanner, InfoCard, InfoLine, StatusStepper, Timeline, TotalsList, type TimelineEvent } from "@/components/documents/parts";
+import { ACCOUNTS_KEY } from "@/components/accounts/shared";
 import { RollPrintArea } from "@/components/documents/print-area";
 import { PosReceipt } from "@/components/sales/pos-receipt";
+import { ReturnDialog } from "@/components/sales/return-dialog";
 
-type Confirm = "delete" | "cancel" | "confirm" | "fulfil" | null;
+type Confirm = "delete" | "cancel" | "confirm" | "fulfil" | "return" | null;
 
-const INVALIDATE = [["sales-orders"], ["stock"], ["dashboard"], ["movements"], ["products"], ["customers"]];
+const INVALIDATE = [["sales-orders"], ["stock"], ["dashboard"], ["movements"], ["products"], ["customers"], ["reports"], ACCOUNTS_KEY];
 
 export default function SalesOrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,8 +53,12 @@ export default function SalesOrderPage() {
 
   const items = order.items ?? [];
   const fulfilled = order.status === "fulfilled";
-  const revenueExTax = order.subtotal - order.discount_total;
-  const profit = revenueExTax - order.cost_total;
+  const returns = order.returns ?? [];
+  const revenueExTax = order.subtotal - order.discount_total - returns.reduce((sum, entry) => sum + entry.subtotal, 0);
+  const costTotal = order.cost_total - returns.reduce((sum, entry) => sum + entry.cost_total, 0);
+  const profit = revenueExTax - costTotal;
+  const due = Math.max(0, Math.round((order.total - order.returned_total - order.paid_total) * 100) / 100);
+  const canReturn = fulfilled && permissions.manageInventory && items.some((item) => item.quantity - item.returned_quantity > 0.0005);
   const margin = revenueExTax > 0 ? (profit / revenueExTax) * 100 : null;
   const stepIndex = { draft: 0, confirmed: 1, fulfilled: 2, cancelled: 0 }[order.status];
   const units = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -66,6 +72,7 @@ export default function SalesOrderPage() {
           meta={
             <>
               <StatusBadge status={order.status} />
+              {order.returned_total > 0 && <Badge tone="amber">{returnLabel(order)}</Badge>}
               {online && (
                 <Badge tone="blue">
                   <Globe className="h-3 w-3" /> Web shop
@@ -84,6 +91,11 @@ export default function SalesOrderPage() {
               ) : (
                 <Button variant="ghost" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
                   Print
+                </Button>
+              )}
+              {canReturn && (
+                <Button variant="secondary" icon={<Undo2 className="h-4 w-4" />} onClick={() => setConfirm("return")}>
+                  Return items
                 </Button>
               )}
               {order.status === "draft" && (
@@ -139,8 +151,8 @@ export default function SalesOrderPage() {
 
         {fulfilled && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <ProfitTile label="Revenue (ex tax)" value={money(revenueExTax)} />
-            <ProfitTile label="Cost of goods sold" value={money(order.cost_total)} />
+            <ProfitTile label={returns.length ? "Revenue (ex tax, after returns)" : "Revenue (ex tax)"} value={money(revenueExTax)} />
+            <ProfitTile label="Cost of goods sold" value={money(costTotal)} />
             <ProfitTile
               label="Gross profit"
               value={money(profit)}
@@ -184,7 +196,10 @@ export default function SalesOrderPage() {
                             <p className="font-medium text-ink">{item.product?.name}</p>
                             <p className="font-mono text-[11px] text-muted">{item.product?.sku}</p>
                           </td>
-                          <td className="tabular px-3 py-3 text-right">{qty(item.quantity, item.product?.unit?.short_name)}</td>
+                          <td className="tabular px-3 py-3 text-right">
+                            {qty(item.quantity, item.product?.unit?.short_name)}
+                            {item.returned_quantity > 0 && <span className="block text-[11px] text-amber-600 dark:text-amber-400">{qty(item.returned_quantity)} returned</span>}
+                          </td>
                           <td className="tabular px-3 py-3 text-right text-ink-2">{money(item.unit_price)}</td>
                           <td className="tabular px-3 py-3 text-right text-ink-2">{item.discount > 0 ? `−${money(item.discount)}` : "—"}</td>
                           <td className="tabular px-3 py-3 text-right text-ink-2">{item.tax_rate}%</td>
@@ -214,6 +229,7 @@ export default function SalesOrderPage() {
                       { label: "Tax", value: money(order.tax_total) },
                       ...(online || order.delivery_charge > 0 ? [{ label: "Delivery", value: money(order.delivery_charge), muted: order.delivery_charge === 0 }] : []),
                       { label: "Total", value: money(order.total), strong: true },
+                      ...(order.returned_total > 0 ? [{ label: "Returned", value: `−${money(order.returned_total)}` }] : []),
                     ]}
                   />
                 </div>
@@ -244,8 +260,8 @@ export default function SalesOrderPage() {
                 <InfoLine label="Email">{order.shipping_email}</InfoLine>
                 <InfoLine label="Payment">
                   {order.payment_method === "cash_on_delivery" ? "Cash on delivery" : order.payment_method}
-                  {order.payment_method === "cash_on_delivery" && order.status !== "cancelled" && order.total - order.paid_total > 0.005 && (
-                    <span className="block text-xs font-normal text-amber-600 dark:text-amber-400">Collect {money(order.total - order.paid_total)}</span>
+                  {order.payment_method === "cash_on_delivery" && order.status !== "cancelled" && due > 0 && (
+                    <span className="block text-xs font-normal text-amber-600 dark:text-amber-400">Collect {money(due)}</span>
                   )}
                 </InfoLine>
               </InfoCard>
@@ -269,14 +285,15 @@ export default function SalesOrderPage() {
             {(order.channel === "pos" || (order.payments?.length ?? 0) > 0) && (
               <InfoCard title="Payments" icon={<CircleDollarSign className="h-[18px] w-[18px]" />}>
                 {(order.payments ?? []).map((payment) => (
-                  <InfoLine key={payment.id} label={paymentMethodLabel(payment.method)}>
-                    {money(payment.amount)}
+                  <InfoLine key={payment.id} label={payment.kind === "refund" ? `Given back · ${paymentMethodLabel(payment.method)}` : paymentMethodLabel(payment.method)}>
+                    {payment.amount < 0 ? `−${money(-payment.amount)}` : money(payment.amount)}
                     {payment.reference && <span className="block text-xs font-normal text-muted">{payment.reference}</span>}
                   </InfoLine>
                 ))}
-                <InfoLine label="Paid">{money(order.paid_total)}</InfoLine>
+                {order.returned_total > 0 && <InfoLine label="Value returned">{money(order.returned_total)}</InfoLine>}
+                <InfoLine label={returns.some((entry) => entry.refunded > 0) ? "Paid after refunds" : "Paid"}>{money(order.paid_total)}</InfoLine>
                 <InfoLine label="Balance due">
-                  <span className={order.total - order.paid_total > 0.005 ? "text-amber-600 dark:text-amber-400" : undefined}>{money(Math.max(0, order.total - order.paid_total))}</span>
+                  <span className={due > 0 ? "text-amber-600 dark:text-amber-400" : undefined}>{money(due)}</span>
                 </InfoLine>
               </InfoCard>
             )}
@@ -336,12 +353,13 @@ export default function SalesOrderPage() {
           title="Fulfil and ship?"
           message={
             <>
-              {qty(units)} units will be deducted from <strong>{order.branch?.name}</strong> at current average cost. This cannot be undone.
+              {qty(units)} units will be deducted from <strong>{order.branch?.name}</strong> at current average cost. Goods that come back later are recorded with Return items.
             </>
           }
           confirmLabel="Fulfil order"
         />
       </div>
+      {confirm === "return" && <ReturnDialog order={order} onClose={() => setConfirm(null)} />}
       {printing === "receipt" && (
         <RollPrintArea active={printActive}>
           <PosReceipt order={order} />
@@ -378,6 +396,16 @@ function timeline(order: SalesOrder): TimelineEvent[] {
       time: dateTime(order.fulfilled_at),
       tone: "green",
       description: `Cost of goods ${money(order.cost_total)}`,
+    });
+  }
+  for (const entry of order.returns ?? []) {
+    const goods = entry.items.map((item) => `${qty(item.quantity)} × ${item.product?.name ?? "item"}${item.restocked ? "" : " (damaged, not restocked)"}`).join(", ");
+    events.push({
+      key: entry.number,
+      title: `Returned · ${entry.number}`,
+      time: dateTime(entry.returned_at),
+      tone: "red",
+      description: [goods, entry.reason, `${money(entry.refunded)} given back`, entry.creator && `by ${entry.creator.name}`].filter(Boolean).join(" · "),
     });
   }
   if (order.status === "cancelled") events.push({ key: "cancelled", title: "Cancelled", time: "Closed without fulfilment", tone: "red" });

@@ -27,6 +27,7 @@ interface DeliveredJob {
   service_charge: number;
   parts_total: number;
   discount: number;
+  tax_total: number;
   total: number;
   cost_total: number;
   profit: number;
@@ -63,6 +64,7 @@ interface ServicePayload {
     cancelled: number;
     delivered: number;
     revenue: number;
+    tax: number;
     service_charges: number;
     parts_revenue: number;
     discounts: number;
@@ -129,7 +131,7 @@ export function ServiceReport() {
     { key: "service", header: "Service", align: "right", cell: (j) => <span className="tabular text-ink-2">{money(j.service_charge)}</span> },
     { key: "parts", header: "Parts", align: "right", cell: (j) => <span className="tabular text-ink-2">{money(j.parts_total)}</span> },
     { key: "total", header: "Total", align: "right", cell: (j) => <span className="tabular font-semibold">{money(j.total)}</span> },
-    { key: "margin", header: "Margin", align: "right", cell: (j) => <MarginBar revenue={j.total} cost={j.cost_total} /> },
+    { key: "margin", header: "Margin", align: "right", cell: (j) => <MarginBar revenue={j.total - j.tax_total} cost={j.cost_total} /> },
     { key: "days", header: "Days", align: "right", cell: (j) => <span className="tabular text-ink-2">{num(j.turnaround_days)}</span> },
   ];
 
@@ -180,7 +182,7 @@ export function ServiceReport() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Repair income" value={money(t?.revenue)} icon={<CircleDollarSign className="h-[18px] w-[18px]" />} tone="brand" loading={isLoading} hint={`${num(t?.delivered ?? 0)} jobs delivered`} />
+        <StatCard label="Repair income" value={money(t?.revenue)} icon={<CircleDollarSign className="h-[18px] w-[18px]" />} tone="brand" loading={isLoading} hint={`${num(t?.delivered ?? 0)} jobs delivered${t?.tax ? `, excluding ${money(t.tax)} tax` : ""}`} />
         <StatCard label="Profit after parts" value={money(t?.profit)} icon={<TrendingUp className="h-[18px] w-[18px]" />} tone="green" loading={isLoading} hint={t?.margin !== null && t?.margin !== undefined ? `${percent(t.margin)} margin` : "No deliveries yet"} />
         <StatCard label="Cash collected" value={money(t?.collected)} icon={<Wallet className="h-[18px] w-[18px]" />} tone="violet" loading={isLoading} hint="Advances + payments at pickup − refunds" />
         <StatCard label="Devices received" value={num(t?.received ?? 0)} icon={<Inbox className="h-[18px] w-[18px]" />} tone="blue" loading={isLoading} hint={t?.cancelled ? `${t.cancelled} cancelled` : "None cancelled"} />
@@ -198,7 +200,7 @@ export function ServiceReport() {
         <Card className="xl:col-span-2">
           <CardHeader
             title="Repair income by day"
-            description="Bills of delivered jobs, and what is left after the cost of parts"
+            description="Bills of delivered jobs before tax, and what is left after the cost of parts"
             action={
               <div className="flex gap-5 text-right">
                 <LegendTotal color="var(--series-1)" label="Income" value={money(t?.revenue ?? 0, { compact: true })} />

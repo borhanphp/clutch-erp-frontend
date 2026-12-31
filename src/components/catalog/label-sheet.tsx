@@ -2,7 +2,7 @@
 
 import { money } from "@/lib/format";
 import { rollMarginMm, usePrinterSettings } from "@/lib/printer";
-import { cn } from "@/lib/utils";
+import { cn, priceWithTax } from "@/lib/utils";
 import { Barcode } from "@/components/ui/barcode";
 import { StickerPage } from "@/components/documents/print-area";
 
@@ -86,7 +86,7 @@ function Label({ product, settings, shopName, heightMm, padding }: { product: La
       {showShop && <p className="truncate text-[6.5pt] tracking-wide uppercase">{shopName}</p>}
       <p className={cn("shrink-0 text-[7.5pt] font-semibold", nameLines === 1 ? "truncate" : "line-clamp-2")}>{product.name}</p>
       <Barcode value={labelCode(product)} height={`${barHeightMm}mm`} className="mt-auto" textClassName="text-[6.5pt] tracking-normal" />
-      {settings.showPrice && <p className="mt-[0.5mm] text-[10pt] font-extrabold">{money(product.sell_price * (1 + product.tax_rate / 100))}</p>}
+      {settings.showPrice && <p className="mt-[0.5mm] text-[10pt] font-extrabold">{money(priceWithTax(product))}</p>}
     </div>
   );
 }

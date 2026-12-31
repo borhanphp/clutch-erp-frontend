@@ -43,7 +43,7 @@ export function NewAdjustmentDrawer({ onClose, onCreated }: { onClose: () => voi
   const availability = useAvailability(branchId, lines);
 
   const save = useApiMutation((payload: Record<string, unknown>) => http.post<StockAdjustment>("adjustments", payload), {
-    invalidate: [["adjustments"], ["stock"], ["movements"], ["dashboard"], ["products"]],
+    invalidate: [["adjustments"], ["stock"], ["movements"], ["dashboard"], ["products"], ["reports"]],
     success: (result) => `${result.number} posted`,
     onSuccess: (result) => {
       onCreated?.(result);

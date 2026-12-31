@@ -102,10 +102,24 @@ export interface DuesPayload<T> {
 export interface ProfitLoss {
   from: string;
   to: string;
-  income: { sales: number; sales_count: number; repairs: number; repairs_count: number; total: number; tax_collected: number };
+  /** All before tax. Returns is a positive amount taken off. */
+  income: {
+    sales: number;
+    sales_count: number;
+    sales_tax: number;
+    returns: number;
+    returns_count: number;
+    repairs: number;
+    repairs_count: number;
+    repairs_tax: number;
+    total: number;
+    tax_collected: number;
+  };
   cost_of_goods: { sales: number; repairs: number; total: number };
   gross_profit: number;
   gross_margin: number | null;
+  /** Stock written off (negative) or found (positive). */
+  stock_adjustments: { by_reason: { reason: string; amount: number }[]; total: number };
   expenses: { by_category: { name: string; amount: number }[]; total: number };
   net_profit: number;
   net_margin: number | null;

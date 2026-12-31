@@ -5,7 +5,7 @@ import { Package, Plus, Search } from "lucide-react";
 import { http } from "@/lib/api";
 import { qty, money } from "@/lib/format";
 import { useDebounced, useScopedQuery } from "@/lib/hooks";
-import { cn } from "@/lib/utils";
+import { cn, priceWithTax } from "@/lib/utils";
 import { toast } from "sonner";
 
 export interface LookupProduct {
@@ -28,7 +28,7 @@ interface ProductPickerProps {
   branchId?: number | null;
   excludeIds?: number[];
   /** Which price to show next to each result. */
-  priceField?: "cost_price" | "sell_price";
+  priceField?: "cost_price" | "sell_price" | "with_tax";
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -158,7 +158,7 @@ export function ProductPicker({
                   <span className="block font-mono text-[11px] text-muted">{product.sku}</span>
                 </span>
                 <span className="text-right text-xs">
-                  <span className="block font-semibold">{money(product[priceField])}</span>
+                  <span className="block font-semibold">{money(priceField === "with_tax" ? priceWithTax(product) : product[priceField])}</span>
                   <span className={cn("block", low ? "text-red-500" : "text-muted")}>{qty(product.on_hand, product.unit?.short_name)} on hand</span>
                 </span>
                 {index === active && <Plus className="h-4 w-4 text-brand" />}
